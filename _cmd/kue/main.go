@@ -6,6 +6,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"kue"
 	"kue-desktop/services"
 )
 
@@ -16,6 +17,14 @@ import (
 
 //go:embed all:frontend/dist
 var assets embed.FS
+
+func init() {
+	// Registered so the binding generator emits typed JS/TS APIs for the
+	// events SearchService.Search streams (see services/search_service.go).
+	application.RegisterEvent[*kue.Result](services.EventSearchResult)
+	application.RegisterEvent[services.ProgressEvent](services.EventSearchProgress)
+	application.RegisterEvent[services.DoneEvent](services.EventSearchDone)
+}
 
 func main() {
 

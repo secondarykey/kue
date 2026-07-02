@@ -5,6 +5,12 @@
  * SearchService wraps the kue search library for use as a Wails binding.
  * It is the only place in this module allowed to import the kue library
  * together with Wails-specific code.
+ * 
+ * Search streams results back as they're found via events (EventSearchResult,
+ * EventSearchProgress, EventSearchDone) rather than blocking until the whole
+ * search finishes and returning one large result: a search over a big enough
+ * tree can turn up a result set too large to marshal/transfer back to the
+ * frontend in a single RPC response in reasonable time.
  * @module
  */
 
@@ -14,21 +20,29 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as kue$0 from "../../kue/models.js";
-
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
 /**
- * Search runs a kue search over Directory for the space-separated Words and
- * blocks until the search finishes, returning every matching file found.
+ * Cancel stops the search started by the most recent Search call, if any is
+ * still running. It's a no-op if no search is running.
+ */
+export function Cancel(): $CancellablePromise<void> {
+    return $Call.ByID(815876521);
+}
+
+/**
+ * Search starts a kue search over Directory for the space-separated Words
+ * and returns immediately (validation errors from kue.Search excepted).
+ * Matching files stream to the frontend one at a time via EventSearchResult
+ * as they're found, periodic ProgressEvents via EventSearchProgress, and a
+ * DoneEvent via EventSearchDone once finished.
+ * 
+ * Starting a new Search cancels any search already in progress.
  * 
  * Per-file errors (e.g. permission denied, or unreadable filenames under
  * Windows system folders like $RECYCLE.BIN) are expected when recursing over
- * large trees; they're logged via slog rather than failing the whole call,
- * so a caller always gets back whatever was successfully found.
+ * large trees; they're logged via slog rather than surfaced to the frontend.
  */
-export function Search(opts: $models.SearchOptions): $CancellablePromise<(kue$0.Result | null)[] | null> {
+export function Search(opts: $models.SearchOptions): $CancellablePromise<void> {
     return $Call.ByID(2247419007, opts);
 }

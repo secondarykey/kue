@@ -1,10 +1,21 @@
 package services
 
 import (
+	"context"
 	"log/slog"
 	"strings"
+	"sync"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"kue"
+)
+
+// Event names emitted by SearchService.Search while a search is running.
+const (
+	EventSearchResult   = "search:result"
+	EventSearchProgress = "search:progress"
+	EventSearchDone     = "search:done"
 )
 
 // SearchOptions holds the parameters a frontend search form submits.
@@ -14,37 +25,94 @@ type SearchOptions struct {
 	Recursive bool
 }
 
+// ProgressEvent is the EventSearchProgress payload: a JSON-friendly snapshot
+// of kue.Progress's atomic counters, sent roughly every 800ms while a search
+// is running (kue's own progress-tick interval).
+type ProgressEvent struct {
+	FilesScanned int  `json:"filesScanned"`
+	FilesMatched int  `json:"filesMatched"`
+	FilesDone    int  `json:"filesDone"`
+	Complete     bool `json:"complete"`
+}
+
+// DoneEvent is the EventSearchDone payload, sent once a search (or its
+// cancellation) has fully finished.
+type DoneEvent struct {
+	Cancelled bool `json:"cancelled"`
+}
+
 // SearchService wraps the kue search library for use as a Wails binding.
 // It is the only place in this module allowed to import the kue library
 // together with Wails-specific code.
-type SearchService struct{}
+//
+// Search streams results back as they're found via events (EventSearchResult,
+// EventSearchProgress, EventSearchDone) rather than blocking until the whole
+// search finishes and returning one large result: a search over a big enough
+// tree can turn up a result set too large to marshal/transfer back to the
+// frontend in a single RPC response in reasonable time.
+type SearchService struct {
+	mu     sync.Mutex
+	cancel context.CancelFunc
+}
 
 func NewSearchService() *SearchService {
 	return &SearchService{}
 }
 
-// Search runs a kue search over Directory for the space-separated Words and
-// blocks until the search finishes, returning every matching file found.
+// Search starts a kue search over Directory for the space-separated Words
+// and returns immediately (validation errors from kue.Search excepted).
+// Matching files stream to the frontend one at a time via EventSearchResult
+// as they're found, periodic ProgressEvents via EventSearchProgress, and a
+// DoneEvent via EventSearchDone once finished.
+//
+// Starting a new Search cancels any search already in progress.
 //
 // Per-file errors (e.g. permission denied, or unreadable filenames under
 // Windows system folders like $RECYCLE.BIN) are expected when recursing over
-// large trees; they're logged via slog rather than failing the whole call,
-// so a caller always gets back whatever was successfully found.
-func (s *SearchService) Search(opts SearchOptions) ([]*kue.Result, error) {
+// large trees; they're logged via slog rather than surfaced to the frontend.
+func (s *SearchService) Search(opts SearchOptions) error {
 
 	words := strings.Fields(opts.Words)
+
+	ctx, cancel := context.WithCancel(context.Background())
+
+	s.mu.Lock()
+	if s.cancel != nil {
+		s.cancel()
+	}
+	s.cancel = cancel
+	s.mu.Unlock()
 
 	rec, err := kue.Search(
 		kue.Directories(opts.Directory),
 		kue.Words(words...),
 		kue.Recursion(opts.Recursive),
+		kue.Context(ctx),
 	)
 	if err != nil {
-		return nil, err
+		cancel()
+		return err
 	}
+
+	go s.stream(ctx, rec)
+
+	return nil
+}
+
+// Cancel stops the search started by the most recent Search call, if any is
+// still running. It's a no-op if no search is running.
+func (s *SearchService) Cancel() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cancel != nil {
+		s.cancel()
+	}
+}
+
+func (s *SearchService) stream(ctx context.Context, rec *kue.Receiver) {
 	defer rec.Close()
 
-	var results []*kue.Result
+	app := application.Get()
 
 	ended := false
 	for {
@@ -54,18 +122,28 @@ func (s *SearchService) Search(opts SearchOptions) ([]*kue.Result, error) {
 				ended = true
 				break
 			}
-			results = append(results, r)
+			app.Event.Emit(EventSearchResult, r)
 		case e, ok := <-rec.ErrCh:
 			if !ok {
 				ended = true
 				break
 			}
 			slog.Warn("kue search: skipped a file", "error", e)
+		case p, ok := <-rec.ProgressCh:
+			if !ok {
+				break
+			}
+			app.Event.Emit(EventSearchProgress, ProgressEvent{
+				FilesScanned: int(p.Path.Load()),
+				FilesMatched: int(p.FindPath.Load()),
+				FilesDone:    int(p.Done.Load()),
+				Complete:     p.SearchDone(),
+			})
 		}
 		if ended {
 			break
 		}
 	}
 
-	return results, nil
+	app.Event.Emit(EventSearchDone, DoneEvent{Cancelled: ctx.Err() != nil})
 }

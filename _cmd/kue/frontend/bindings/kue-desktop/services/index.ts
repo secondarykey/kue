@@ -7,5 +7,7 @@ export {
 };
 
 export type {
+    DoneEvent,
+    ProgressEvent,
     SearchOptions
 } from "./models.js";
