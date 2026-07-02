@@ -43,17 +43,6 @@ body {
     gap: 0.9rem;
 }
 
-.app-title {
-    margin: 0;
-    font-size: 1.4rem;
-    font-weight: 800;
-    background: var(--grad);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    color: transparent;
-}
-
 .search-form {
     display: flex;
     flex-direction: column;

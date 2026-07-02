@@ -91,20 +91,7 @@ function App() {
 
   return (
     <main className="app">
-      <h1 className="app-title">kue</h1>
-
       <div className="search-form">
-        <div className="field-row">
-          <input
-            className="field"
-            type="text"
-            value={directory}
-            placeholder="Directory to search"
-            readOnly
-          />
-          <button className="btn" onClick={pickDirectory}>Browse…</button>
-        </div>
-
         <div className="field-row">
           <input
             className="field"
@@ -129,6 +116,17 @@ function App() {
               Search
             </button>
           )}
+        </div>
+
+        <div className="field-row">
+          <input
+            className="field"
+            type="text"
+            value={directory}
+            placeholder="Directory to search"
+            readOnly
+          />
+          <button className="btn" onClick={pickDirectory}>Browse…</button>
         </div>
       </div>
 
