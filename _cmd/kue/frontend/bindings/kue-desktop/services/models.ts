@@ -28,4 +28,10 @@ export interface SearchOptions {
     "Directory": string;
     "Words": string;
     "Recursive": boolean;
+
+    /**
+     * Exclude holds space-separated glob patterns (see kue.Exclude), e.g.
+     * "node_modules .git *.zip".
+     */
+    "Exclude": string;
 }

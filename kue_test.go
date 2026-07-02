@@ -65,8 +65,8 @@ func TestRecursionSearch(t *testing.T) {
 		t.Errorf("kue Search receive error is not nil: %v", err)
 	}
 
-	if len(all) != 8 {
-		t.Errorf("test search 8 file: %d", len(all))
+	if len(all) != 11 {
+		t.Errorf("test search 11 file: %d", len(all))
 	}
 
 	// kue.Result.RelativePath はio/fsの規約通り常に "/" 区切り

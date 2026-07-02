@@ -7,6 +7,7 @@ import type { ProgressEvent as SearchProgress } from '../bindings/kue-desktop/se
 function App() {
   const [directory, setDirectory] = useState('')
   const [words, setWords] = useState('')
+  const [exclude, setExclude] = useState('')
   const [recursive, setRecursive] = useState(true)
   const [results, setResults] = useState<Result[]>([])
   const [searching, setSearching] = useState(false)
@@ -43,6 +44,19 @@ function App() {
     }
   }, [])
 
+  // Prefill Directory/Exclude from what was saved after the last successful
+  // search (see SearchService.LastSearch / SearchService.Search).
+  useEffect(() => {
+    SearchService.LastSearch().then((last) => {
+      if (last.directory) {
+        setDirectory(last.directory)
+      }
+      if (last.exclude) {
+        setExclude(last.exclude)
+      }
+    }).catch(console.error)
+  }, [])
+
   const pickDirectory = async () => {
     const dir = await Dialogs.OpenFile({
       Title: 'Select a directory to search',
@@ -76,7 +90,7 @@ function App() {
     setExpanded(new Set())
     setSearching(true)
     try {
-      await SearchService.Search({ Directory: directory, Words: words, Recursive: recursive })
+      await SearchService.Search({ Directory: directory, Words: words, Recursive: recursive, Exclude: exclude })
     } catch (err) {
       setError(String(err))
       setSearching(false)
@@ -127,6 +141,17 @@ function App() {
             readOnly
           />
           <button className="btn" onClick={pickDirectory}>Browse…</button>
+        </div>
+
+        <div className="field-row">
+          <input
+            className="field"
+            type="text"
+            value={exclude}
+            onChange={(e) => setExclude(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && runSearch()}
+            placeholder="Exclude (space separated globs, e.g. node_modules .git *.zip)"
+          />
         </div>
       </div>
 

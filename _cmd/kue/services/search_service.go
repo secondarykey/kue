@@ -9,6 +9,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"kue"
+	"kue-desktop/internal/settings"
 )
 
 // Event names emitted by SearchService.Search while a search is running.
@@ -23,6 +24,9 @@ type SearchOptions struct {
 	Directory string
 	Words     string
 	Recursive bool
+	// Exclude holds space-separated glob patterns (see kue.Exclude), e.g.
+	// "node_modules .git *.zip".
+	Exclude string
 }
 
 // ProgressEvent is the EventSearchProgress payload: a JSON-friendly snapshot
@@ -53,10 +57,24 @@ type DoneEvent struct {
 type SearchService struct {
 	mu     sync.Mutex
 	cancel context.CancelFunc
+
+	// repo persists Directory/Exclude between runs. May be nil (persistence
+	// disabled) if the repository couldn't be created; see NewSearchService.
+	repo *settings.Repository
 }
 
-func NewSearchService() *SearchService {
-	return &SearchService{}
+func NewSearchService(repo *settings.Repository) *SearchService {
+	return &SearchService{repo: repo}
+}
+
+// LastSearch returns the Directory/Exclude values saved by the most recent
+// successful Search call, or a zero LastSearch if none has been saved yet
+// (or persistence is disabled).
+func (s *SearchService) LastSearch() (settings.LastSearch, error) {
+	if s.repo == nil {
+		return settings.LastSearch{}, nil
+	}
+	return s.repo.Load()
 }
 
 // Search starts a kue search over Directory for the space-separated Words
@@ -73,6 +91,7 @@ func NewSearchService() *SearchService {
 func (s *SearchService) Search(opts SearchOptions) error {
 
 	words := strings.Fields(opts.Words)
+	exclude := strings.Fields(opts.Exclude)
 
 	ctx, cancel := context.WithCancel(context.Background())
 
@@ -87,11 +106,19 @@ func (s *SearchService) Search(opts SearchOptions) error {
 		kue.Directories(opts.Directory),
 		kue.Words(words...),
 		kue.Recursion(opts.Recursive),
+		kue.Exclude(exclude...),
 		kue.Context(ctx),
 	)
 	if err != nil {
 		cancel()
 		return err
+	}
+
+	if s.repo != nil {
+		last := settings.LastSearch{Directory: opts.Directory, Exclude: opts.Exclude}
+		if err := s.repo.Save(last); err != nil {
+			slog.Warn("failed to save last search settings", "error", err)
+		}
 	}
 
 	go s.stream(ctx, rec)

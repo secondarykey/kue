@@ -3,10 +3,12 @@ package main
 import (
 	"embed"
 	"log"
+	"log/slog"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"kue"
+	"kue-desktop/internal/settings"
 	"kue-desktop/services"
 )
 
@@ -28,11 +30,18 @@ func init() {
 
 func main() {
 
+	repo, err := settings.NewRepository("kue")
+	if err != nil {
+		// Non-fatal: SearchService just won't remember Directory/Exclude
+		// between runs.
+		slog.Warn("failed to open settings repository; last-search values will not be remembered", "error", err)
+	}
+
 	app := application.New(application.Options{
 		Name:        "kue",
 		Description: "Search files with the kue library",
 		Services: []application.Service{
-			application.NewService(services.NewSearchService()),
+			application.NewService(services.NewSearchService(repo)),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -55,8 +64,7 @@ func main() {
 		URL:              "/",
 	})
 
-	err := app.Run()
-	if err != nil {
+	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}
 }
