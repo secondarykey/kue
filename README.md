@@ -19,7 +19,7 @@ kue.Search(kue.Dir("./"),kue.Words("kue"))
 
 - Recursion : false
 - Pattern : none -> glob pattern "*.txt"
-- Exclude : none -> glob pattern(s) matched against file/directory base names, ";"-separated (e.g. kue.Exclude("node_modules;.git")); matching directories are pruned (not recursed into) and matching files are skipped
+- Exclude : none -> glob pattern(s) matched against file/directory base names, variadic (e.g. kue.Exclude("node_modules", ".git", "*.zip")); matching directories are pruned (not recursed into) and matching files are skipped
 - Target : kue.TargetContent (kue.TargetContent or kue.TargetFileName)
 - Binary : false
 

@@ -87,12 +87,17 @@ func TestExcludeSearch(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(nm, "lib.js"), []byte("needle\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(dir, "archive.zip"), []byte("needle\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
 
+	// Exclude is variadic: multiple patterns passed as separate arguments,
+	// not a single ";"-separated string (unlike Pattern).
 	rec, err := kue.Search(
 		kue.Directories(dir),
 		kue.Words("needle"),
 		kue.Recursion(true),
-		kue.Exclude("node_modules"),
+		kue.Exclude("node_modules", "*.zip"),
 	)
 	if err != nil {
 		t.Fatalf("kue.Search() error: %v", err)
@@ -107,6 +112,9 @@ func TestExcludeSearch(t *testing.T) {
 	existsTest(t, all, "main.go")
 	if _, ok := all["node_modules/lib.js"]; ok {
 		t.Errorf("node_modules/lib.js should have been excluded by kue.Exclude, but was found")
+	}
+	if _, ok := all["archive.zip"]; ok {
+		t.Errorf("archive.zip should have been excluded by kue.Exclude, but was found")
 	}
 	if len(all) != 1 {
 		t.Errorf("expected 1 file, got %d: %v", len(all), all)

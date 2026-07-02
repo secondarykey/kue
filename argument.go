@@ -308,15 +308,15 @@ func Pattern(ptn string) Argument {
 	}
 }
 
-// Exclude sets glob patterns (";"-separated for multiple) matched against
-// the base name of every file and directory encountered during traversal.
-// A matching directory is not recursed into at all (so this prunes
-// traversal cost, not just filters results afterwards) and a matching file
-// is skipped. Useful for e.g. kue.Exclude("node_modules;.git;vendor").
-// Repeated calls replace the previous patterns.
-func Exclude(ptn string) Argument {
+// Exclude sets glob patterns matched against the base name of every file
+// and directory encountered during traversal. A matching directory is not
+// recursed into at all (so this prunes traversal cost, not just filters
+// results afterwards) and a matching file is skipped. Useful for e.g.
+// kue.Exclude("node_modules", ".git", "*.zip"). Repeated calls replace the
+// previous patterns.
+func Exclude(patterns ...string) Argument {
 	return func(args *Arguments) error {
-		args.ExcludePatterns = parsePatterns(ptn)
+		args.ExcludePatterns = patterns
 		return nil
 	}
 }
