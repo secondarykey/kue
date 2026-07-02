@@ -133,15 +133,50 @@ body {
 }
 
 .result {
-    margin-bottom: 0.7rem;
+    margin-bottom: 2px;
+}
+
+.result-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    padding: 3px 4px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+.result-header:hover {
+    background: var(--panel);
+}
+
+.result-caret {
+    flex: 0 0 auto;
+    width: 1em;
+    color: var(--muted);
+    font-size: 11px;
 }
 
 .result-path {
+    flex: 1;
+    min-width: 0;
     font-weight: 700;
     font-size: 13px;
-    color: var(--text);
-    margin-bottom: 2px;
     word-break: break-all;
+}
+
+.result-count {
+    flex: 0 0 auto;
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--panel);
+    border: 1px solid var(--glass-border);
+    border-radius: 999px;
+    padding: 1px 8px;
 }
 
 .badge {
@@ -158,7 +193,7 @@ body {
     gap: 8px;
     font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
     font-size: 12.5px;
-    padding: 1px 0 1px 0.6rem;
+    padding: 1px 0 1px 1.6rem;
 }
 
 .line-pos {

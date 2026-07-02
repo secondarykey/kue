@@ -12,6 +12,10 @@ function App() {
   const [searching, setSearching] = useState(false)
   const [progress, setProgress] = useState<SearchProgress | null>(null)
   const [error, setError] = useState('')
+  // Files are collapsed by default: a result set can contain far more lines
+  // than can be rendered as DOM nodes without the UI hanging, so lines are
+  // only rendered for files the user has expanded.
+  const [expanded, setExpanded] = useState<Set<string>>(new Set())
 
   // Results/progress arrive as events, not as the Search() return value (a
   // search over a big tree can find far more than fits comfortably in one
@@ -50,6 +54,18 @@ function App() {
     }
   }
 
+  const toggleExpanded = (key: string) => {
+    setExpanded((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) {
+        next.delete(key)
+      } else {
+        next.add(key)
+      }
+      return next
+    })
+  }
+
   const runSearch = async () => {
     if (!directory || !words.trim() || searching) {
       return
@@ -57,6 +73,7 @@ function App() {
     setResults([])
     setProgress(null)
     setError('')
+    setExpanded(new Set())
     setSearching(true)
     try {
       await SearchService.Search({ Directory: directory, Words: words, Recursive: recursive })
@@ -124,17 +141,27 @@ function App() {
             {results.length} file{results.length === 1 ? '' : 's'}, {totalMatches} match{totalMatches === 1 ? '' : 'es'}
             {progress && !progress.complete && ` (${progress.filesScanned} scanned)`}
           </p>
-          {results.map((r) => (
-            <div className="result" key={r.root + '/' + r.path}>
-              <div className="result-path">{r.relativePath}{r.binary && <span className="badge">binary</span>}</div>
-              {r.lines?.map((line, i) => line && (
-                <div className="result-line" key={i}>
-                  <span className="line-pos">{line.row}:{line.col}</span>
-                  <span className="line-text">{line.line}</span>
-                </div>
-              ))}
-            </div>
-          ))}
+          {results.map((r) => {
+            const key = r.root + '/' + r.path
+            const isOpen = expanded.has(key)
+            const lineCount = r.lines?.length ?? 0
+            return (
+              <div className="result" key={key}>
+                <button className="result-header" onClick={() => toggleExpanded(key)}>
+                  <span className="result-caret">{isOpen ? '▾' : '▸'}</span>
+                  <span className="result-path">{r.relativePath}</span>
+                  {r.binary && <span className="badge">binary</span>}
+                  <span className="result-count">{lineCount}</span>
+                </button>
+                {isOpen && r.lines?.map((line, i) => line && (
+                  <div className="result-line" key={i}>
+                    <span className="line-pos">{line.row}:{line.col}</span>
+                    <span className="line-text">{line.line}</span>
+                  </div>
+                ))}
+              </div>
+            )
+          })}
         </div>
       )}
     </main>
