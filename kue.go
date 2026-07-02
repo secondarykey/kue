@@ -262,6 +262,37 @@ func Search(params ...Argument) (*Receiver, error) {
 	return rec, nil
 }
 
+// excludeMatchはExcludeパターンptnが、エントリのベース名nか探索ルートから
+// の相対パスtのいずれかにマッチするかを判定する。
+//
+//   - nに対する照合により、"node_modules"のような"/"を含まないパターンは
+//     深さに関わらずマッチする。
+//   - tに対する照合は、tをスラッシュ区切りの先頭セグメントから1つずつ
+//     切り詰めながら繰り返し試すことで、"pkg/mod"のような親子関係込みの
+//     パターンを"どの深さにあっても"マッチさせる(例:
+//     "PATH/pkg/mod"は"PATH/"を切り詰めた"pkg/mod"でマッチする)。
+//     これによりptnが"/"を含むかどうかに関わらず、Excludeは検索ルートの
+//     どこにあるエントリに対しても一貫して「名前(または相対パスの末尾)が
+//     一致すれば除外する」という直感的な挙動になる。
+func excludeMatch(ptn, n, t string) (bool, error) {
+
+	if m, err := path.Match(ptn, n); err != nil || m {
+		return m, err
+	}
+
+	for {
+		m, err := path.Match(ptn, t)
+		if err != nil || m {
+			return m, err
+		}
+		idx := strings.Index(t, "/")
+		if idx == -1 {
+			return false, nil
+		}
+		t = t[idx+1:]
+	}
+}
+
 // sendPathはctxがキャンセルされたら探索を打ち切り、chへの送信もctx.Done()と
 // 競わせることで、受信側が読むのをやめてもブロックしたまま残らないようにする。
 // rdはfs.ReadDirFSに限らず任意のfs.FSでよい(fs.ReadDir()がfs.ReadDirFSを
@@ -296,16 +327,9 @@ func sendPath(ctx context.Context, ch chan *pathSet, rd fs.FS, root string, p st
 			t = p + "/" + n
 		}
 
-		// exPtnsはエントリのベース名(n)と、探索ルートからの相対パス(t)の
-		// どちらかにマッチすれば除外する。ベース名照合は"node_modules"の
-		// ようなパターンを深さに関わらず効かせるため、相対パス照合は
-		// "pkg/mod"のような親子関係込みのパターンをピンポイントで
-		// 効かせるためにある(path.Matchはパターン中の"/"を区切りとして
-		// 扱うため、ベース名(常に単一セグメント)相手には"/"を含む
-		// パターンが決してマッチしない)。
 		excluded := false
 		for _, ptn := range exPtns {
-			m, err := path.Match(ptn, n)
+			m, err := excludeMatch(ptn, n, t)
 			if err != nil {
 				select {
 				case errCh <- xerrors.Errorf("path.Match(exclude) error: %w", err):
@@ -313,17 +337,6 @@ func sendPath(ctx context.Context, ch chan *pathSet, rd fs.FS, root string, p st
 					return
 				}
 				continue
-			}
-			if !m {
-				m, err = path.Match(ptn, t)
-				if err != nil {
-					select {
-					case errCh <- xerrors.Errorf("path.Match(exclude) error: %w", err):
-					case <-ctx.Done():
-						return
-					}
-					continue
-				}
 			}
 			if m {
 				excluded = true

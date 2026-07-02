@@ -172,6 +172,50 @@ func TestExcludeSearchPathPattern(t *testing.T) {
 	}
 }
 
+// A multi-segment Exclude pattern matches at any depth, not just when the
+// search root sits directly above it: e.g. kue.Exclude("pkg/mod") must also
+// prune .../PATH/pkg/mod, mirroring how a bare "node_modules" pattern
+// already matches regardless of depth.
+func TestExcludeSearchPathPatternAnyDepth(t *testing.T) {
+
+	dir := t.TempDir()
+
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("needle\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	pkgMod := filepath.Join(dir, "PATH", "pkg", "mod")
+	if err := os.MkdirAll(pkgMod, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(pkgMod, "cache.txt"), []byte("needle\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	rec, err := kue.Search(
+		kue.Directories(dir),
+		kue.Words("needle"),
+		kue.Recursion(true),
+		kue.Exclude("pkg/mod"),
+	)
+	if err != nil {
+		t.Fatalf("kue.Search() error: %v", err)
+	}
+	defer rec.Close()
+
+	all, err := receiveResults(rec)
+	if err != nil {
+		t.Fatalf("receiveResults() error: %v", err)
+	}
+
+	existsTest(t, all, "main.go")
+	if _, ok := all["PATH/pkg/mod/cache.txt"]; ok {
+		t.Errorf("PATH/pkg/mod/cache.txt should have been excluded by kue.Exclude(\"pkg/mod\"), but was found")
+	}
+	if len(all) != 1 {
+		t.Errorf("expected 1 file, got %d: %v", len(all), all)
+	}
+}
+
 func TestTargetFileNameSearch(t *testing.T) {
 
 	rec, err := kue.Search(
