@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"sync"
 	"testing"
+	"testing/fstest"
 	"time"
 )
 
@@ -33,14 +34,15 @@ func TestSearch(t *testing.T) {
 	defer rec.Close()
 
 	all, err := receiveResults(rec)
-	if len(all) != 3 {
-		t.Errorf("test search 3 file: %d", len(all))
+	if len(all) != 4 {
+		t.Errorf("test search 4 file: %d", len(all))
 	}
 	if err != nil {
 		t.Errorf("kue Search receive error is not nil: %v", err)
 	}
 
-	existsTest(t, all, "argument_test.go", "kue_test.go", "CLAUDE.md")
+	// argument.goは"fstest.MapFS"のコメントに"test"を含むためヒットする
+	existsTest(t, all, "argument.go", "argument_test.go", "kue_test.go", "CLAUDE.md")
 }
 
 func TestRecursionSearch(t *testing.T) {
@@ -98,6 +100,114 @@ func TestTargetFileNameSearch(t *testing.T) {
 	// "argument" という語が出てきてもヒットしない
 	if _, ok := all["kue.go"]; ok {
 		t.Errorf("kue.go should not match file-name search for %q", "argument")
+	}
+}
+
+func TestResultRootFromDirectories(t *testing.T) {
+
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "sample.txt"), []byte("apple\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	rec, err := kue.Search(kue.Directories(dir), kue.Words("apple"))
+	if err != nil {
+		t.Fatalf("kue.Search error: %v", err)
+	}
+	defer rec.Close()
+	all, err := receiveResults(rec)
+	if err != nil {
+		t.Errorf("kue Search receive error is not nil: %v", err)
+	}
+
+	res, ok := all["sample.txt"]
+	if !ok {
+		t.Fatalf("sample.txt not found: %v", all)
+	}
+	wantRoot, err := filepath.Abs(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Root != wantRoot {
+		t.Errorf("Root: want %q, got %q", wantRoot, res.Root)
+	}
+}
+
+func TestFSOption(t *testing.T) {
+
+	fsys := fstest.MapFS{
+		"sample.txt": &fstest.MapFile{Data: []byte("apple\n")},
+	}
+
+	rec, err := kue.Search(kue.FS("virtual", fsys), kue.Words("apple"))
+	if err != nil {
+		t.Fatalf("kue.Search error: %v", err)
+	}
+	defer rec.Close()
+	all, err := receiveResults(rec)
+	if err != nil {
+		t.Errorf("kue Search receive error is not nil: %v", err)
+	}
+
+	res, ok := all["sample.txt"]
+	if !ok {
+		t.Fatalf("sample.txt not found: %v", all)
+	}
+	if res.Root != "virtual" {
+		t.Errorf("Root: want %q, got %q", "virtual", res.Root)
+	}
+	if len(res.Lines) != 1 || res.Lines[0].Line != "apple" {
+		t.Errorf("unexpected lines: %+v", res.Lines)
+	}
+}
+
+func TestDirectoriesAndFSRootsCombine(t *testing.T) {
+
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "sample.txt"), []byte("apple\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	fsys := fstest.MapFS{
+		"sample.txt": &fstest.MapFile{Data: []byte("apple\n")},
+	}
+
+	// DirectoriesとFSを両方指定した場合、両方のルートから見つかること
+	// (同名ファイルなのでRelativePathだけでは区別できず、Rootで区別する)
+	rec, err := kue.Search(kue.Directories(dir), kue.FS("virtual", fsys), kue.Words("apple"))
+	if err != nil {
+		t.Fatalf("kue.Search error: %v", err)
+	}
+	defer rec.Close()
+
+	wantDirRoot, err := filepath.Abs(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	roots := map[string]int{}
+	ended := false
+	for !ended {
+		select {
+		case r, ok := <-rec.ResultCh:
+			if !ok {
+				ended = true
+				break
+			}
+			roots[r.Root]++
+		case e, ok := <-rec.ErrCh:
+			if !ok {
+				ended = true
+				break
+			}
+			t.Errorf("unexpected error: %v", e)
+		}
+	}
+
+	if roots[wantDirRoot] != 1 {
+		t.Errorf("want 1 result from %q, got %d", wantDirRoot, roots[wantDirRoot])
+	}
+	if roots["virtual"] != 1 {
+		t.Errorf("want 1 result from %q, got %d", "virtual", roots["virtual"])
 	}
 }
 

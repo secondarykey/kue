@@ -18,6 +18,10 @@ import (
 )
 
 type Result struct {
+	// Rootは検索対象として渡されたどのルート(Directories/FSの識別子)
+	// 由来かを表す。Directoriesの場合は絶対パス、FSの場合は呼び出し時に
+	// 渡した名前が入る。
+	Root         string  `json:"root"`
 	Path         string  `json:"path"`
 	RelativePath string  `json:"relativePath"`
 	Binary       bool    `json:"binary"`
@@ -158,6 +162,7 @@ func (rec *Receiver) Close() error {
 
 type pathSet struct {
 	dir  fs.FS
+	root string
 	name string
 }
 
@@ -202,7 +207,7 @@ func Search(params ...Argument) (*Receiver, error) {
 		fch := make(chan *pathSet, args.threadSize)
 		go func() {
 			for _, f := range args.FSs {
-				sendPath(ctx, fch, f, ".", args.Recursion, args.Patterns, prog, rec.ErrCh)
+				sendPath(ctx, fch, f.fsys, f.root, ".", args.Recursion, args.Patterns, prog, rec.ErrCh)
 			}
 			slog.Info("Search Path Done(Close)")
 			close(fch)
@@ -233,6 +238,7 @@ func Search(params ...Argument) (*Receiver, error) {
 					} else {
 						//見つかった場合
 						if r.Found() {
+							r.Root = p.root
 							r.Path = p.name
 							//検索位置からのパスを作成
 							//r.RelativePath = strings.Replace(p.abs, p.dir, "", 1)[1:]
@@ -257,17 +263,20 @@ func Search(params ...Argument) (*Receiver, error) {
 }
 
 // sendPathはctxがキャンセルされたら探索を打ち切り、chへの送信もctx.Done()と
-// 競わせることで、受信側が読むのをやめてもブロックしたまま残らないようにする
-func sendPath(ctx context.Context, ch chan *pathSet, rd fs.ReadDirFS, p string, r bool, ptns []string, prog *Progress, errCh chan error) {
+// 競わせることで、受信側が読むのをやめてもブロックしたまま残らないようにする。
+// rdはfs.ReadDirFSに限らず任意のfs.FSでよい(fs.ReadDir()がfs.ReadDirFSを
+// 実装していれば使い、そうでなければOpen+ReadDirFile経由でフォールバック
+// してくれるため)。
+func sendPath(ctx context.Context, ch chan *pathSet, rd fs.FS, root string, p string, r bool, ptns []string, prog *Progress, errCh chan error) {
 
 	if ctx.Err() != nil {
 		return
 	}
 
-	infos, err := rd.ReadDir(p)
+	infos, err := fs.ReadDir(rd, p)
 	if err != nil {
 		select {
-		case errCh <- xerrors.Errorf("rd.ReadDir(%s) error: %w", p, err):
+		case errCh <- xerrors.Errorf("fs.ReadDir(%s) error: %w", p, err):
 		case <-ctx.Done():
 		}
 		return
@@ -290,7 +299,7 @@ func sendPath(ctx context.Context, ch chan *pathSet, rd fs.ReadDirFS, p string, 
 		if info.IsDir() {
 			//再帰
 			if r {
-				sendPath(ctx, ch, rd, t, r, ptns, prog, errCh)
+				sendPath(ctx, ch, rd, root, t, r, ptns, prog, errCh)
 			}
 		} else {
 
@@ -314,7 +323,7 @@ func sendPath(ctx context.Context, ch chan *pathSet, rd fs.ReadDirFS, p string, 
 			if m {
 				prog.AddFind()
 				select {
-				case ch <- &pathSet{dir: rd, name: t}:
+				case ch <- &pathSet{dir: rd, root: root, name: t}:
 				case <-ctx.Done():
 					return
 				}

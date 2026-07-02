@@ -11,7 +11,8 @@ kue.Search(kue.Dir("./"),kue.Words("kue"))
 
 ## Arguments(Optional Functions Patter)
 
-- Directories : none -> required
+- Directories : none -> required(unless FS is given)
+- FS : none (kue.FS(name string, fsys fs.FS); any fs.FS, e.g. embed.FS, can be searched; can be combined with/instead of Directories)
 - Words : none -> required
 
 - Ctx : context.Background()

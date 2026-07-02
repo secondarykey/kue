@@ -38,10 +38,18 @@ const (
 	ScopeFile
 )
 
+// fsRoot pairs a search root fs.FS with a label identifying where it came
+// from (an absolute directory path for Directories, or the caller-supplied
+// name for FS), so results can report which root they were found under.
+type fsRoot struct {
+	fsys fs.FS
+	root string
+}
+
 type Arguments struct {
 	Ctx context.Context
 
-	FSs []fs.ReadDirFS
+	FSs []fsRoot
 	//Dirs      []string
 	Patterns  []string
 	Recursion bool
@@ -102,7 +110,7 @@ func (args *Arguments) check() error {
 	var err error
 
 	if len(args.FSs) == 0 {
-		err = errors.Join(err, fmt.Errorf("arguments erorr:required Directory"))
+		err = errors.Join(err, fmt.Errorf("arguments erorr:required Directories or FS"))
 	}
 
 	if len(args.Words) == 0 {
@@ -246,11 +254,14 @@ func ThreadSize(n int) Argument {
 	}
 }
 
+// Directories adds one or more OS directories as search roots. Each is
+// resolved to an absolute path and wrapped in os.DirFS; that absolute path
+// becomes the Result.Root for anything found under it. Can be combined with
+// FS(); repeated calls add to the existing set of roots rather than
+// replacing it.
 func Directories(dirs ...string) Argument {
 
 	return func(args *Arguments) error {
-
-		args.FSs = make([]fs.ReadDirFS, 0, len(dirs))
 
 		var rtn error
 
@@ -258,21 +269,31 @@ func Directories(dirs ...string) Argument {
 
 			a, err := filepath.Abs(d)
 			if err != nil {
-				errors.Join(rtn, err)
-			} else {
-
-				_, err = os.Stat(a)
-				if err != nil {
-					rtn = errors.Join(rtn, err)
-				} else {
-					f := os.DirFS(a)
-					if rd, ok := f.(fs.ReadDirFS); ok {
-						args.FSs = append(args.FSs, rd)
-					}
-				}
+				rtn = errors.Join(rtn, err)
+				continue
 			}
+
+			_, err = os.Stat(a)
+			if err != nil {
+				rtn = errors.Join(rtn, err)
+				continue
+			}
+
+			args.FSs = append(args.FSs, fsRoot{fsys: os.DirFS(a), root: a})
 		}
 		return rtn
+	}
+}
+
+// FS adds fsys as a search root, identified by name (reported as
+// Result.Root for anything found under it). This lets callers search any
+// fs.FS implementation directly (embed.FS, fstest.MapFS, an archive, a
+// virtual filesystem, ...), not just OS directories. Can be combined with
+// Directories(); repeated calls add to the existing set of roots.
+func FS(name string, fsys fs.FS) Argument {
+	return func(args *Arguments) error {
+		args.FSs = append(args.FSs, fsRoot{fsys: fsys, root: name})
+		return nil
 	}
 }
 
