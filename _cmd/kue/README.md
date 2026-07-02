@@ -1,19 +1,32 @@
-# README
+# kue desktop
 
-## About
+A Wails v3 desktop UI for the [`kue`](../../) search library: pick a directory, enter
+words to find, and see matching files and lines.
 
-This is the official Wails React template.
+## Development
 
-You can configure the project by editing `wails.json`. More information about the project settings can be found
-here: https://wails.io/docs/reference/project-config
+```powershell
+wails3 dev
+```
 
-## Live Development
+## Build
 
-To run in live development mode, run `wails dev` in the project directory. This will run a Vite development
-server that will provide very fast hot reload of your frontend changes. If you want to develop in a browser
-and have access to your Go methods, there is also a dev server that runs on http://localhost:34115. Connect
-to this in your browser, and you can call your Go code from devtools.
+```powershell
+wails3 task build
+```
 
-## Building
+## Regenerating bindings
 
-To build a redistributable, production mode package, use `wails build`.
+After changing anything in `services/`, regenerate the frontend bindings:
+
+```powershell
+wails3 generate bindings -clean=true -ts -i
+```
+
+## Structure
+
+- `main.go` — Wails app/window setup; registers `services.SearchService`.
+- `services/search_service.go` — the only file that imports both the `kue`
+  library and Wails; wraps `kue.Search` for use as a Wails Service.
+- `frontend/` — React + TypeScript UI (`src/App.tsx`).
+- `frontend/bindings/` — generated JS/TS bindings (committed, regenerate as above).

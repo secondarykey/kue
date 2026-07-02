@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=My Product
+Comment=A kue application
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/kue.exe %u
+Terminal=false
+Type=Application
+Icon=kue.exe
+Categories=Utility;
+StartupWMClass=kue.exe
+
+ 

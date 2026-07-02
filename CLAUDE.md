@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 `kue` is a Go library for asynchronous, concurrent file-content search (grep-like). The root module (`module kue`, Go 1.21) is the library itself. Two consumers live under `_cmd/` and are excluded from the root module by the `_` prefix (Go ignores directories starting with `_`):
 
 - `_cmd/httpsample` — an HTTP server (`main.go`, `handler.go`) exposing search over SSE-like chunked responses, with a static UI in `_assets`. Part of the root `kue` module (no separate go.mod).
-- `_cmd/kue` — a Wails v2 desktop app scaffold (its own `go.mod`, `module kue`, Go 1.23, plus a Vite/React `frontend/`). `app.go` is currently just the default Wails template (`Greet`) and is **not** wired to the search library yet.
+- `_cmd/kue` — a **Wails v3** desktop app (its own `go.mod`, `module kue-desktop`, Go 1.25, plus a React+TypeScript `frontend/`) that wraps the root `kue` library as a search UI. Its `go.mod` requires the root library as `kue` via `replace kue => ../..` (the two modules can't share the literal name `kue`, hence `kue-desktop`). Wails-specific code is confined to `_cmd/kue/services/search_service.go` (`SearchService.Search`, bound as a Wails Service in `main.go`), per the "Wails dependency stays in `_cmd/`" convention — it's the only file that imports both `kue` and `github.com/wailsapp/wails/v3`. `SearchService.Search` runs a `kue.Search(...)` synchronously to completion (draining `ResultCh`/`ErrCh` with the `select`-until-both-closed pattern from `kue_test.go`'s `receiveResults`) and returns all `*kue.Result`s at once — there's no incremental/streaming UI (no progress events) yet. The frontend (`frontend/src/App.tsx`) is a directory picker (native OS dialog via `@wailsio/runtime`'s `Dialogs.OpenFile` with `CanChooseDirectories: true`) + space-separated words input + a `Recursive` checkbox, calling the generated binding `SearchService.Search({Directory, Words, Recursive})` and rendering the returned results (relative path + matched lines).
 
 ## Commands
 
@@ -20,13 +20,16 @@ go test -run TestSearch . -v         # run a single test
 go vet ./...
 ```
 
-For the Wails desktop app (separate module):
+For the Wails v3 desktop app (separate module, requires the `wails3` CLI — `v3.0.0-alpha2.110` at the time this was written):
 
 ```powershell
 cd _cmd/kue
 go build ./...
-wails dev                # requires the wails CLI; frontend is Vite/React under frontend/
+wails3 dev                              # dev mode with hot reload (Vite dev server)
+wails3 generate bindings -clean=true -ts -i   # regenerate frontend/bindings/ after changing services/*.go (matches build/Taskfile.yml's flags)
 ```
+
+`wails.json` is a leftover from `wails3 init` and is **not** used for building in v3 — build config lives in `_cmd/kue/build/config.yml`, and the actual build/dev/package tasks are defined in `_cmd/kue/Taskfile.yml` (requires the `task` CLI, not installed in this environment as of this writing — `wails3 dev`/`wails3 generate bindings` work standalone without it). `frontend/bindings/` is generated output, committed (not gitignored) so the app builds without regenerating; regenerate it after any signature/type change in `_cmd/kue/services/`, since the generated JS/TS calls Go methods by a hash ID derived from the package/method signature, and a stale binding fails silently (wrong ID) rather than erroring.
 
 For the HTTP sample:
 
