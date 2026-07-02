@@ -166,7 +166,7 @@ function App() {
                 value={exclude}
                 onChange={(e) => setExclude(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && runSearch()}
-                placeholder="Exclude (space separated globs, e.g. node_modules .git *.zip)"
+                placeholder="Exclude (space separated globs, e.g. node_modules .git *.zip pkg/mod)"
               />
             </div>
           </div>

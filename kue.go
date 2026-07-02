@@ -290,6 +290,19 @@ func sendPath(ctx context.Context, ch chan *pathSet, rd fs.FS, root string, p st
 
 		n := info.Name()
 
+		//t := filepath.Join(p, n)
+		t := n
+		if p != "." {
+			t = p + "/" + n
+		}
+
+		// exPtnsはエントリのベース名(n)と、探索ルートからの相対パス(t)の
+		// どちらかにマッチすれば除外する。ベース名照合は"node_modules"の
+		// ようなパターンを深さに関わらず効かせるため、相対パス照合は
+		// "pkg/mod"のような親子関係込みのパターンをピンポイントで
+		// 効かせるためにある(path.Matchはパターン中の"/"を区切りとして
+		// 扱うため、ベース名(常に単一セグメント)相手には"/"を含む
+		// パターンが決してマッチしない)。
 		excluded := false
 		for _, ptn := range exPtns {
 			m, err := path.Match(ptn, n)
@@ -301,6 +314,17 @@ func sendPath(ctx context.Context, ch chan *pathSet, rd fs.FS, root string, p st
 				}
 				continue
 			}
+			if !m {
+				m, err = path.Match(ptn, t)
+				if err != nil {
+					select {
+					case errCh <- xerrors.Errorf("path.Match(exclude) error: %w", err):
+					case <-ctx.Done():
+						return
+					}
+					continue
+				}
+			}
 			if m {
 				excluded = true
 				break
@@ -310,11 +334,6 @@ func sendPath(ctx context.Context, ch chan *pathSet, rd fs.FS, root string, p st
 			continue
 		}
 
-		//t := filepath.Join(p, n)
-		t := n
-		if p != "." {
-			t = p + "/" + n
-		}
 		prog.AddFile()
 
 		if info.IsDir() {

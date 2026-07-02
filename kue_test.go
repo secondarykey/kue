@@ -121,6 +121,57 @@ func TestExcludeSearch(t *testing.T) {
 	}
 }
 
+// Exclude patterns containing "/" match against the entry's path relative
+// to the search root (not just its base name), so a pattern like "pkg/mod"
+// prunes only that specific nested directory and leaves an identically
+// named "mod" directory elsewhere untouched.
+func TestExcludeSearchPathPattern(t *testing.T) {
+
+	dir := t.TempDir()
+
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("needle\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	pkgMod := filepath.Join(dir, "pkg", "mod")
+	if err := os.MkdirAll(pkgMod, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(pkgMod, "cache.txt"), []byte("needle\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	otherMod := filepath.Join(dir, "pkg", "other", "mod")
+	if err := os.MkdirAll(otherMod, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(otherMod, "cache2.txt"), []byte("needle\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	rec, err := kue.Search(
+		kue.Directories(dir),
+		kue.Words("needle"),
+		kue.Recursion(true),
+		kue.Exclude("pkg/mod"),
+	)
+	if err != nil {
+		t.Fatalf("kue.Search() error: %v", err)
+	}
+	defer rec.Close()
+
+	all, err := receiveResults(rec)
+	if err != nil {
+		t.Fatalf("receiveResults() error: %v", err)
+	}
+
+	existsTest(t, all, "main.go", "pkg/other/mod/cache2.txt")
+	if _, ok := all["pkg/mod/cache.txt"]; ok {
+		t.Errorf("pkg/mod/cache.txt should have been excluded by kue.Exclude(\"pkg/mod\"), but was found")
+	}
+	if len(all) != 2 {
+		t.Errorf("expected 2 files, got %d: %v", len(all), all)
+	}
+}
+
 func TestTargetFileNameSearch(t *testing.T) {
 
 	rec, err := kue.Search(
