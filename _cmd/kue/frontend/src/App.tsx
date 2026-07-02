@@ -17,6 +17,10 @@ function App() {
   // than can be rendered as DOM nodes without the UI hanging, so lines are
   // only rendered for files the user has expanded.
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  // Advanced settings (currently just Exclude) are hidden by default so the
+  // common case stays a two-field form; more advanced options can join
+  // Exclude in this panel later.
+  const [advancedOpen, setAdvancedOpen] = useState(false)
 
   // Results/progress arrive as events, not as the Search() return value (a
   // search over a big tree can find far more than fits comfortably in one
@@ -143,16 +147,30 @@ function App() {
           <button className="btn" onClick={pickDirectory}>Browse…</button>
         </div>
 
-        <div className="field-row">
-          <input
-            className="field"
-            type="text"
-            value={exclude}
-            onChange={(e) => setExclude(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && runSearch()}
-            placeholder="Exclude (space separated globs, e.g. node_modules .git *.zip)"
-          />
-        </div>
+        <button
+          type="button"
+          className="advanced-toggle"
+          onClick={() => setAdvancedOpen((o) => !o)}
+          aria-expanded={advancedOpen}
+        >
+          <span className="result-caret">{advancedOpen ? '▾' : '▸'}</span>
+          Advanced
+        </button>
+
+        {advancedOpen && (
+          <div className="advanced-panel">
+            <div className="field-row">
+              <input
+                className="field"
+                type="text"
+                value={exclude}
+                onChange={(e) => setExclude(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && runSearch()}
+                placeholder="Exclude (space separated globs, e.g. node_modules .git *.zip)"
+              />
+            </div>
+          </div>
+        )}
       </div>
 
       {error && <p className="error">{error}</p>}
