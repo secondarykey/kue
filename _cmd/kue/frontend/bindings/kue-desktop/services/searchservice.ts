@@ -23,6 +23,11 @@ import * as $models from "./models.js";
 /**
  * Search runs a kue search over Directory for the space-separated Words and
  * blocks until the search finishes, returning every matching file found.
+ * 
+ * Per-file errors (e.g. permission denied, or unreadable filenames under
+ * Windows system folders like $RECYCLE.BIN) are expected when recursing over
+ * large trees; they're logged via slog rather than failing the whole call,
+ * so a caller always gets back whatever was successfully found.
  */
 export function Search(opts: $models.SearchOptions): $CancellablePromise<(kue$0.Result | null)[] | null> {
     return $Call.ByID(2247419007, opts);

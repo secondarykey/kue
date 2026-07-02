@@ -1,7 +1,7 @@
 package services
 
 import (
-	"errors"
+	"log/slog"
 	"strings"
 
 	"kue"
@@ -25,6 +25,11 @@ func NewSearchService() *SearchService {
 
 // Search runs a kue search over Directory for the space-separated Words and
 // blocks until the search finishes, returning every matching file found.
+//
+// Per-file errors (e.g. permission denied, or unreadable filenames under
+// Windows system folders like $RECYCLE.BIN) are expected when recursing over
+// large trees; they're logged via slog rather than failing the whole call,
+// so a caller always gets back whatever was successfully found.
 func (s *SearchService) Search(opts SearchOptions) ([]*kue.Result, error) {
 
 	words := strings.Fields(opts.Words)
@@ -40,7 +45,6 @@ func (s *SearchService) Search(opts SearchOptions) ([]*kue.Result, error) {
 	defer rec.Close()
 
 	var results []*kue.Result
-	var searchErr error
 
 	ended := false
 	for {
@@ -56,12 +60,12 @@ func (s *SearchService) Search(opts SearchOptions) ([]*kue.Result, error) {
 				ended = true
 				break
 			}
-			searchErr = errors.Join(searchErr, e)
+			slog.Warn("kue search: skipped a file", "error", e)
 		}
 		if ended {
 			break
 		}
 	}
 
-	return results, searchErr
+	return results, nil
 }
