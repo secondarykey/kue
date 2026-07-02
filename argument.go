@@ -1,0 +1,302 @@
+package kue
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"reflect"
+	"runtime"
+	"strings"
+)
+
+// SearchTarget selects what a search matches Words against.
+type SearchTarget int
+
+const (
+	// TargetContent searches inside file contents (default).
+	TargetContent SearchTarget = iota
+	// TargetFileName searches file names instead of file contents.
+	TargetFileName
+)
+
+// MatchScope selects the unit that And is evaluated against for content
+// search (TargetFileName search always matches against the whole name,
+// regardless of MatchScope).
+type MatchScope int
+
+const (
+	// ScopeLine (default) requires all Words to occur on the same line for
+	// And to match.
+	ScopeLine MatchScope = iota
+	// ScopeFile requires all Words to occur anywhere in the file (not
+	// necessarily on the same line) for And to match.
+	ScopeFile
+)
+
+type Arguments struct {
+	Ctx context.Context
+
+	FSs []fs.ReadDirFS
+	//Dirs      []string
+	Patterns  []string
+	Recursion bool
+
+	Words  []string
+	And    bool
+	ToLast bool
+	Lowwer bool
+	Binary bool
+
+	Target SearchTarget
+	Scope  MatchScope
+
+	LineSize     int
+	tooLargeText string
+
+	memorySize int
+	threadSize int
+
+	searcher Searcher
+}
+
+func defaultArguments() *Arguments {
+
+	var args Arguments
+	args.Ctx = context.Background()
+	args.Recursion = false
+	args.Target = TargetContent
+	args.Scope = ScopeLine
+
+	args.Patterns = make([]string, 0)
+	args.And = false
+	args.ToLast = true
+	args.Binary = false
+	args.Lowwer = false
+
+	args.LineSize = 256
+	args.tooLargeText = "...(TooLarge)"
+
+	args.memorySize = 1024 * 16
+	m := runtime.GOMAXPROCS(0)
+
+	args.threadSize = m / 2
+	if args.threadSize <= 0 {
+		args.threadSize = 1
+	}
+
+	slog.Info(fmt.Sprintf("Threads(%d):%d", m, args.threadSize))
+
+	var def defaultSearcher
+	args.searcher = &def
+
+	return &args
+}
+
+func (args *Arguments) check() error {
+
+	var err error
+
+	if len(args.FSs) == 0 {
+		err = errors.Join(err, fmt.Errorf("arguments erorr:required Directory"))
+	}
+
+	if len(args.Words) == 0 {
+		err = errors.Join(err, fmt.Errorf("arguments erorr:required Words"))
+	}
+	return err
+}
+
+type Argument func(*Arguments) error
+
+func (arg Argument) Format(s fmt.State, verb rune) {
+	switch verb {
+	case 'v':
+		v := reflect.ValueOf(arg)
+		n := runtime.FuncForPC(v.Pointer()).Name()
+		io.WriteString(s, n)
+	default:
+		fmt.FormatString(s, verb)
+	}
+}
+
+func Context(ctx context.Context) Argument {
+	return func(args *Arguments) error {
+		args.Ctx = ctx
+		return nil
+	}
+}
+
+func Recursion(f bool) Argument {
+	return func(args *Arguments) error {
+		args.Recursion = f
+		return nil
+	}
+}
+
+// Target selects whether Words are matched against file contents
+// (TargetContent, the default) or file names (TargetFileName).
+func Target(t SearchTarget) Argument {
+	return func(args *Arguments) error {
+		args.Target = t
+		return nil
+	}
+}
+
+func Words(words ...string) Argument {
+	return func(args *Arguments) error {
+		args.Words = words
+		return nil
+	}
+}
+
+// And selects how multiple Words are combined: true requires all Words to
+// match (on the same line for content search), false (the default) requires
+// just one to match.
+func And(f bool) Argument {
+	return func(args *Arguments) error {
+		args.And = f
+		return nil
+	}
+}
+
+// Scope selects the unit And is evaluated against for content search:
+// ScopeLine (default) requires all Words on the same line, ScopeFile
+// requires all Words to occur anywhere in the file.
+func Scope(s MatchScope) Argument {
+	return func(args *Arguments) error {
+		args.Scope = s
+		return nil
+	}
+}
+
+// ToLast selects whether a file is scanned to the end after a match.
+// true (the default) collects every matching line in the file; false stops
+// scanning as soon as the first match is found.
+func ToLast(f bool) Argument {
+	return func(args *Arguments) error {
+		args.ToLast = f
+		return nil
+	}
+}
+
+// Lowwer selects case-insensitive matching. Only ASCII letters (A-Z/a-z) are
+// folded; non-ASCII case folding is not supported.
+func Lowwer(f bool) Argument {
+	return func(args *Arguments) error {
+		args.Lowwer = f
+		return nil
+	}
+}
+
+// Binary selects whether binary files (containing a null byte) are searched.
+// false (the default) skips binary files.
+func Binary(f bool) Argument {
+	return func(args *Arguments) error {
+		args.Binary = f
+		return nil
+	}
+}
+
+// LineSize caps how many bytes of a matching line are kept before it's
+// truncated with TooLargeText's suffix. Must be > 0.
+func LineSize(n int) Argument {
+	return func(args *Arguments) error {
+		if n <= 0 {
+			return fmt.Errorf("kue.LineSize: n must be > 0, got %d", n)
+		}
+		args.LineSize = n
+		return nil
+	}
+}
+
+// TooLargeText sets the suffix appended to a line truncated at LineSize.
+func TooLargeText(text string) Argument {
+	return func(args *Arguments) error {
+		args.tooLargeText = text
+		return nil
+	}
+}
+
+// MemorySize sets the byte size of the read buffer used to scan each file.
+// Must be > 0.
+func MemorySize(n int) Argument {
+	return func(args *Arguments) error {
+		if n <= 0 {
+			return fmt.Errorf("kue.MemorySize: n must be > 0, got %d", n)
+		}
+		args.memorySize = n
+		return nil
+	}
+}
+
+// ThreadSize sets the maximum number of files scanned concurrently. Must be
+// > 0.
+func ThreadSize(n int) Argument {
+	return func(args *Arguments) error {
+		if n <= 0 {
+			return fmt.Errorf("kue.ThreadSize: n must be > 0, got %d", n)
+		}
+		args.threadSize = n
+		return nil
+	}
+}
+
+func Directories(dirs ...string) Argument {
+
+	return func(args *Arguments) error {
+
+		args.FSs = make([]fs.ReadDirFS, 0, len(dirs))
+
+		var rtn error
+
+		for _, d := range dirs {
+
+			a, err := filepath.Abs(d)
+			if err != nil {
+				errors.Join(rtn, err)
+			} else {
+
+				_, err = os.Stat(a)
+				if err != nil {
+					rtn = errors.Join(rtn, err)
+				} else {
+					f := os.DirFS(a)
+					if rd, ok := f.(fs.ReadDirFS); ok {
+						args.FSs = append(args.FSs, rd)
+					}
+				}
+			}
+		}
+		return rtn
+	}
+}
+
+func Pattern(ptn string) Argument {
+	return func(args *Arguments) error {
+		args.Patterns = parsePatterns(ptn)
+		return nil
+	}
+}
+
+func Seacher(s Searcher) Argument {
+	return func(args *Arguments) error {
+		args.searcher = s
+		return nil
+	}
+}
+
+func parsePatterns(ptn string) []string {
+	ptns := strings.Split(ptn, ";")
+	var rtn []string
+	for _, p := range ptns {
+		if p != "" {
+			rtn = append(rtn, p)
+		}
+	}
+	return rtn
+}

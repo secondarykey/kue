@@ -1,0 +1,64 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+`kue` is a Go library for asynchronous, concurrent file-content search (grep-like). The root module (`module kue`, Go 1.21) is the library itself. Two consumers live under `_cmd/` and are excluded from the root module by the `_` prefix (Go ignores directories starting with `_`):
+
+- `_cmd/httpsample` — an HTTP server (`main.go`, `handler.go`) exposing search over SSE-like chunked responses, with a static UI in `_assets`. Part of the root `kue` module (no separate go.mod).
+- `_cmd/kue` — a Wails v2 desktop app scaffold (its own `go.mod`, `module kue`, Go 1.23, plus a Vite/React `frontend/`). `app.go` is currently just the default Wails template (`Greet`) and is **not** wired to the search library yet.
+
+## Commands
+
+Run all commands from the repo root unless noted.
+
+```powershell
+go build ./...          # build the library (root module only; _cmd/kue is a separate module)
+go test ./...            # run all tests
+go test -run TestSearch . -v         # run a single test
+go vet ./...
+```
+
+For the Wails desktop app (separate module):
+
+```powershell
+cd _cmd/kue
+go build ./...
+wails dev                # requires the wails CLI; frontend is Vite/React under frontend/
+```
+
+For the HTTP sample:
+
+```powershell
+go run ./_cmd/httpsample -port 8888 <dir1> <dir2>
+```
+
+## Conventions
+
+- Library code (`kue.go`, `argument.go`, `searcher.go`) logs only via `log/slog`'s default logger — never the standard `log` package. `slog`'s default handler writes to stderr, so the library is silent on stdout unless a caller reconfigures `slog.SetDefault` (as `_cmd/httpsample/main.go` does, redirecting to `os.Stdout`). This keeps stdout free for consumers to use as they see fit.
+
+## Architecture
+
+The library's core flow, entirely in the root package (`kue.go`, `argument.go`, `searcher.go`):
+
+1. **`Search(params ...Argument) (*Receiver, error)`** (`kue.go`) is the public entry point. It builds an `*Arguments` struct via the functional-options pattern (each `Argument` is `func(*Arguments) error`), validates it (`Directories` and `Words` are required), and kicks off search asynchronously in a goroutine. It returns immediately with a `*Receiver` the caller drains.
+
+2. **Functional options** (`argument.go`): `Directories(...)`, `Words(...)`, `Recursion(bool)`, `Pattern(string)` (glob, `;`-separated for multiple patterns), `Context(ctx)`, `Target(SearchTarget)`, `And(bool)`, `Scope(MatchScope)`, `ToLast(bool)`, `Lowwer(bool)`, `Binary(bool)`, `LineSize(int)`, `TooLargeText(string)`, `MemorySize(int)`, `ThreadSize(int)`, `Seacher(s Searcher)` (note the typo — intentional exported name, not a bug to "fix" silently). `Directories` converts each path to an `fs.ReadDirFS` via `os.DirFS`. `LineSize`/`MemorySize`/`ThreadSize` reject values `<= 0` with an error from `Search()`.
+
+3. **Path traversal** (`sendPath` in `kue.go`) walks each root `fs.ReadDirFS` (optionally recursive), applies glob patterns via `path.Match`, and streams matching file paths into an internal channel (`pathSet`).
+
+4. **Concurrency control**: a `golang.org/x/sync/semaphore.Weighted` bounds concurrent file reads to `Arguments.threadSize` (defaults to `GOMAXPROCS/2`), and `golang.org/x/sync/errgroup` supervises the worker goroutines that each open a file and hand it to the `Searcher`. `Search()` derives `ctx` from `errgroup.WithContext(args.Ctx)` and threads it everywhere a goroutine could otherwise block forever on a cancelled search: `sendPath`'s sends to the internal path channel, the worker's sends to `rec.ErrCh`/`rec.ResultCh`, and semaphore acquisition are all raced against `ctx.Done()` via `select`; the file `io.Reader` handed to the `Searcher` is wrapped in `ctxReader` (checks `ctx.Err()` before every `Read`) so an in-flight scan also aborts promptly. See `TestContextCancellationDoesNotLeakGoroutines`.
+
+5. **`Searcher` interface** (`searcher.go`): `Init(*Arguments) error` + `Search(io.Reader) (*Result, error)`. `defaultSearcher` is the built-in implementation — a streaming scanner (`scanner` type) that reads into a fixed-size buffer (`Arguments.memorySize`), locates newlines and null bytes via `bytes.IndexByte`, matches each search word via `bytes.Index` against pre-converted `[]byte`s (`scanner.words`), detects binary files (null byte), and truncates long lines to `Arguments.LineSize` with a `TooLargeText` suffix. Custom searchers can be plugged in via `Seacher(s)`.
+   - Multiple `Words` and `kue.And(bool)` are implemented: with `And(false)` (default) a line matches if *any* word occurs in it (OR); with `And(true)` matching is additionally gated by `kue.Scope`. There's no separate "Or" option/flag — OR is simply the default when `And` is false and multiple `Words` are given.
+   - `kue.Scope(kue.ScopeLine | kue.ScopeFile)` (default `ScopeLine`) controls what unit `And` is evaluated against for content search: `ScopeLine` requires all Words on the same line; `ScopeFile` requires all Words to occur *somewhere* in the file (possibly different lines) before any lines are reported. Under `ScopeFile`, `scanner` (searcher.go) buffers candidate lines (`scanner.pending`) and tracks per-word first-sighting (`scanner.seen`) until every word has been seen at least once (`scanner.scopeMatched`), then flushes the buffered lines into `Result` — so a file that never satisfies the file-wide AND yields zero lines even if individual words matched some lines. `Scope` only affects `And`; OR behavior is identical under both scopes. `TargetFileName` search always matches against the whole name regardless of `Scope` (no line concept there).
+   - `kue.ToLast(bool)` (default `true`) controls whether a file is scanned to completion after a match: `true` collects every matching line, `false` stops scanning that file as soon as the first line matches.
+   - `kue.Lowwer(bool)` (default `false`) enables case-insensitive matching, but **only for ASCII letters**: `toLowerASCII` (searcher.go) lowercases `A-Z` byte-for-byte and leaves everything else (including multi-byte UTF-8) untouched, so positions found in the lowercased copy line up exactly with the original buffer used to build `Line.Line` (preserving original casing in results). This sidesteps the byte-length mismatches full Unicode case-folding (`bytes.ToLower`) could introduce. Filename search (`searchFileName` in kue.go) instead uses `strings.ToLower` since it only needs an existence check, not position alignment.
+   - `Arguments.Target` (`kue.Target(kue.TargetContent)` / `kue.Target(kue.TargetFileName)`, default `TargetContent`) switches the match target. In `TargetFileName` mode, `search()` in `kue.go` skips opening/reading the file entirely and matches `Words` (respecting `And`/`Lowwer`) against `path.Base(name)` via `searchFileName()` — cheaper than routing through the `Searcher`, but as a result custom `Searcher` implementations don't participate in filename-mode matching.
+
+6. **`Receiver`** (`kue.go`): the async result channel bundle returned to callers — `ResultCh` (`*Result`), `ErrCh`, and `ProgressCh` (ticks every 800ms with file/find/done counts via `*Progress`, whose counters are `atomic.Int64`/`atomic.Int32`). The internal progress-reporting goroutine sends to `ProgressCh` non-blockingly with respect to `Receiver.Close()` — it races the send against `rec.closed` so a caller that never drains `ProgressCh` cannot deadlock `Close()`. Callers must range over `ResultCh`/`ErrCh` until closed and call `rec.Close()` (also closes internally once search completes); draining `ProgressCh` is optional. See `kue_test.go`'s `receiveResults` helper for the expected drain pattern, and `TestCloseDoesNotHangWithoutDrainingProgress` for the non-draining case.
+   - `Receiver.Close()` is guarded by `sync.Once` and signals `rec.closed` via `close()` (not a value send). It used to send a value on `rec.closed`, which only one receiver (the progress goroutine) could ever consume; a second `Close()` call racing shortly after the first (e.g. a caller's `defer rec.Close()` firing right after `receiveResults` observes `ResultCh`/`ErrCh` close, but before the first `Close()` call finished) would then block forever with no receiver left. `close()` + `sync.Once` makes `Close()` safe to call any number of times, concurrently or not. See `TestCloseIsSafeToCallConcurrentlyOrTwice`.
+   - `Progress.Status` tracks whether path enumeration (directory walking) has finished: `ComplateFind()` sets it once `sendPath` is done producing paths, and `Progress.SearchDone() bool` reads it. While `SearchDone()` is false, `FindPath` (the denominator in `Progress.String()`'s percentage) can still grow, so the percentage is provisional until then. `String()`'s output now includes a `[searching]`/`[search-done]` phase suffix reflecting this.
+
+7. **`Result` / `Line`**: `Result` holds `Path`, `RelativePath`, `Binary` flag, and matched `Line`s (`Row`, `Col`, `Line` text); JSON-tagged for the HTTP sample's serialization.

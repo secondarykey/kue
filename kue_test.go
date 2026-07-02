@@ -1,0 +1,679 @@
+package kue_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"kue"
+	"os"
+	"path/filepath"
+	"runtime"
+	"sync"
+	"testing"
+	"time"
+)
+
+func TestSearch(t *testing.T) {
+
+	rec, err := kue.Search()
+	if err == nil {
+		t.Errorf("kue parameter nothing error is nil")
+	}
+	if rec != nil {
+		t.Errorf("kue parameter nothing rec is not nil")
+	}
+
+	rec, err = kue.Search(
+		kue.Directories("./"),
+		kue.Words("test"),
+	)
+	if err != nil {
+		t.Errorf("kue parameter nothing error is not nil: %v", err)
+	}
+	defer rec.Close()
+
+	all, err := receiveResults(rec)
+	if len(all) != 3 {
+		t.Errorf("test search 3 file: %d", len(all))
+	}
+	if err != nil {
+		t.Errorf("kue Search receive error is not nil: %v", err)
+	}
+
+	existsTest(t, all, "argument_test.go", "kue_test.go", "CLAUDE.md")
+}
+
+func TestRecursionSearch(t *testing.T) {
+
+	// node_modules配下など無関係な大量ファイルの影響を避けるため *.go に限定する
+	rec, err := kue.Search(
+		kue.Directories("./"),
+		kue.Words("error"),
+		kue.Recursion(true),
+		kue.Pattern("*.go"),
+	)
+
+	if err != nil {
+		t.Errorf("kue parameter nothing error is not nil: %v", err)
+	}
+
+	defer rec.Close()
+	all, err := receiveResults(rec)
+	if err != nil {
+		t.Errorf("kue Search receive error is not nil: %v", err)
+	}
+
+	if len(all) != 7 {
+		t.Errorf("test search 7 file: %d", len(all))
+	}
+
+	// kue.Result.RelativePath はio/fsの規約通り常に "/" 区切り
+	existsTest(t, all, "_cmd/httpsample/main.go")
+}
+
+func TestTargetFileNameSearch(t *testing.T) {
+
+	rec, err := kue.Search(
+		kue.Directories("./"),
+		kue.Words("argument"),
+		kue.Target(kue.TargetFileName),
+	)
+	if err != nil {
+		t.Errorf("kue parameter nothing error is not nil: %v", err)
+	}
+	defer rec.Close()
+
+	all, err := receiveResults(rec)
+	if err != nil {
+		t.Errorf("kue Search receive error is not nil: %v", err)
+	}
+
+	if len(all) != 2 {
+		t.Errorf("test search 2 file: %d", len(all))
+	}
+
+	existsTest(t, all, "argument.go", "argument_test.go")
+
+	// ファイル名検索なので、"argument" を含まないファイル名は中身に
+	// "argument" という語が出てきてもヒットしない
+	if _, ok := all["kue.go"]; ok {
+		t.Errorf("kue.go should not match file-name search for %q", "argument")
+	}
+}
+
+func TestToLastSearch(t *testing.T) {
+
+	dir := t.TempDir()
+
+	content := "cherry\napple one\napple two\napple three\n"
+	if err := os.WriteFile(filepath.Join(dir, "sample.txt"), []byte(content), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// ToLast=true(デフォルト): ファイルの最後まで調べて全マッチ行を集める
+	rec, err := kue.Search(kue.Directories(dir), kue.Words("apple"))
+	if err != nil {
+		t.Fatalf("kue.Search error: %v", err)
+	}
+	defer rec.Close()
+	all, err := receiveResults(rec)
+	if err != nil {
+		t.Errorf("kue Search receive error is not nil: %v", err)
+	}
+	if got := len(all["sample.txt"].Lines); got != 3 {
+		t.Errorf("ToLast(true): want 3 matching lines, got %d", got)
+	}
+
+	// ToLast=false: 最初にマッチした時点でそのファイルの走査を打ち切る
+	recFirst, err := kue.Search(kue.Directories(dir), kue.Words("apple"), kue.ToLast(false))
+	if err != nil {
+		t.Fatalf("kue.Search error: %v", err)
+	}
+	defer recFirst.Close()
+	allFirst, err := receiveResults(recFirst)
+	if err != nil {
+		t.Errorf("kue Search receive error is not nil: %v", err)
+	}
+	lines := allFirst["sample.txt"].Lines
+	if len(lines) != 1 {
+		t.Fatalf("ToLast(false): want 1 matching line, got %d", len(lines))
+	}
+	if lines[0].Line != "apple one" {
+		t.Errorf("ToLast(false): want first match %q, got %q", "apple one", lines[0].Line)
+	}
+}
+
+func TestLowwerSearch(t *testing.T) {
+
+	dir := t.TempDir()
+
+	content := "Apple Banana\napple only\n"
+	if err := os.WriteFile(filepath.Join(dir, "sample.txt"), []byte(content), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "MyApple.txt"), []byte("irrelevant"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// デフォルト(大文字小文字を区別する): "Apple Banana" は"apple"にマッチしない
+	rec, err := kue.Search(kue.Directories(dir), kue.Words("apple"))
+	if err != nil {
+		t.Fatalf("kue.Search error: %v", err)
+	}
+	defer rec.Close()
+	all, err := receiveResults(rec)
+	if err != nil {
+		t.Errorf("kue Search receive error is not nil: %v", err)
+	}
+	if got := len(all["sample.txt"].Lines); got != 1 {
+		t.Errorf("case-sensitive: want 1 matching line, got %d", got)
+	}
+
+	// Lowwer(true): 両方の行にマッチする
+	recLow, err := kue.Search(kue.Directories(dir), kue.Words("apple"), kue.Lowwer(true))
+	if err != nil {
+		t.Fatalf("kue.Search error: %v", err)
+	}
+	defer recLow.Close()
+	allLow, err := receiveResults(recLow)
+	if err != nil {
+		t.Errorf("kue Search receive error is not nil: %v", err)
+	}
+	if got := len(allLow["sample.txt"].Lines); got != 2 {
+		t.Errorf("Lowwer(true): want 2 matching lines, got %d", got)
+	}
+
+	// ファイル名検索でもLowwerが効く
+	recFN, err := kue.Search(kue.Directories(dir), kue.Words("apple"), kue.Lowwer(true), kue.Target(kue.TargetFileName))
+	if err != nil {
+		t.Fatalf("kue.Search error: %v", err)
+	}
+	defer recFN.Close()
+	allFN, err := receiveResults(recFN)
+	if err != nil {
+		t.Errorf("kue Search receive error is not nil: %v", err)
+	}
+	existsTest(t, allFN, "MyApple.txt")
+}
+
+func TestBinaryOption(t *testing.T) {
+
+	dir := t.TempDir()
+
+	content := "\x00secret line\n"
+	if err := os.WriteFile(filepath.Join(dir, "sample.bin"), []byte(content), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// デフォルト(Binary=false): バイナリファイルは中身を検索しない
+	rec, err := kue.Search(kue.Directories(dir), kue.Words("secret"))
+	if err != nil {
+		t.Fatalf("kue.Search error: %v", err)
+	}
+	defer rec.Close()
+	all, err := receiveResults(rec)
+	if err != nil {
+		t.Errorf("kue Search receive error is not nil: %v", err)
+	}
+	if _, ok := all["sample.bin"]; ok {
+		t.Errorf("Binary(false): binary file should not be searched")
+	}
+
+	// Binary(true): バイナリファイルの中身も検索する
+	recBin, err := kue.Search(kue.Directories(dir), kue.Words("secret"), kue.Binary(true))
+	if err != nil {
+		t.Fatalf("kue.Search error: %v", err)
+	}
+	defer recBin.Close()
+	allBin, err := receiveResults(recBin)
+	if err != nil {
+		t.Errorf("kue Search receive error is not nil: %v", err)
+	}
+	if _, ok := allBin["sample.bin"]; !ok {
+		t.Errorf("Binary(true): binary file should be searched")
+	}
+}
+
+func TestLineSizeAndTooLargeTextOptions(t *testing.T) {
+
+	dir := t.TempDir()
+
+	content := "abcdefghij\n"
+	if err := os.WriteFile(filepath.Join(dir, "sample.txt"), []byte(content), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	rec, err := kue.Search(
+		kue.Directories(dir),
+		kue.Words("abc"),
+		kue.LineSize(5),
+		kue.TooLargeText("...(cut)"),
+	)
+	if err != nil {
+		t.Fatalf("kue.Search error: %v", err)
+	}
+	defer rec.Close()
+	all, err := receiveResults(rec)
+	if err != nil {
+		t.Errorf("kue Search receive error is not nil: %v", err)
+	}
+
+	lines := all["sample.txt"].Lines
+	if len(lines) != 1 {
+		t.Fatalf("want 1 matching line, got %d", len(lines))
+	}
+	if want := "abcde...(cut)"; lines[0].Line != want {
+		t.Errorf("want truncated line %q, got %q", want, lines[0].Line)
+	}
+}
+
+func TestMemorySizeOption(t *testing.T) {
+
+	dir := t.TempDir()
+
+	// 単語がまたがる程度の小さいメモリサイズでも複数回のRead跨ぎで正しく
+	// マッチできることを確認する
+	content := "hello world foo\n"
+	if err := os.WriteFile(filepath.Join(dir, "sample.txt"), []byte(content), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	rec, err := kue.Search(kue.Directories(dir), kue.Words("world"), kue.MemorySize(4))
+	if err != nil {
+		t.Fatalf("kue.Search error: %v", err)
+	}
+	defer rec.Close()
+	all, err := receiveResults(rec)
+	if err != nil {
+		t.Errorf("kue Search receive error is not nil: %v", err)
+	}
+	lines := all["sample.txt"].Lines
+	if len(lines) != 1 || lines[0].Line != "hello world foo" {
+		t.Errorf("MemorySize(4): want 1 line %q, got %+v", "hello world foo", lines)
+	}
+}
+
+func TestThreadSizeOption(t *testing.T) {
+
+	dir := t.TempDir()
+
+	if err := os.WriteFile(filepath.Join(dir, "sample.txt"), []byte("apple\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	rec, err := kue.Search(kue.Directories(dir), kue.Words("apple"), kue.ThreadSize(1))
+	if err != nil {
+		t.Fatalf("kue.Search error: %v", err)
+	}
+	defer rec.Close()
+	all, err := receiveResults(rec)
+	if err != nil {
+		t.Errorf("kue Search receive error is not nil: %v", err)
+	}
+	existsTest(t, all, "sample.txt")
+}
+
+func TestProgressSearchDone(t *testing.T) {
+
+	var p kue.Progress
+	if p.SearchDone() {
+		t.Errorf("new Progress should not be marked search-done")
+	}
+
+	p.ComplateFind()
+	if !p.SearchDone() {
+		t.Errorf("Progress should be marked search-done after ComplateFind()")
+	}
+}
+
+// Receiver.Close()は、検索完了時に内部で自動的に一度呼ばれるのに加えて
+// 呼び出し元がdeferなどで明示的に呼んでも安全でなければならない。以前は
+// rec.closedへの値送信(単一消費者)方式だったため、内部の自動Closeが
+// ResultCh/ErrChを閉じた直後(まだrec.closed=nilへの代入が済む前)に
+// 外部から2度目のClose()が入り込むと、その2度目の送信を受け取る相手が
+// おらず永久ブロックする競合状態があった(sync.Onceでの排他+close()の
+// ブロードキャスト方式で修正済み)。
+func TestCloseIsSafeToCallConcurrentlyOrTwice(t *testing.T) {
+
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "sample.txt"), []byte("apple\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	for i := 0; i < 20; i++ {
+
+		rec, err := kue.Search(kue.Directories(dir), kue.Words("apple"))
+		if err != nil {
+			t.Fatalf("iteration %d: kue.Search error: %v", i, err)
+		}
+
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+
+			// 内部で自動的にClose()が呼ばれるタイミングと極力近い位置で
+			// 明示的なClose()を複数ゴルーチンから競わせる
+			_, _ = receiveResults(rec)
+
+			var wg sync.WaitGroup
+			for j := 0; j < 5; j++ {
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					rec.Close()
+				}()
+			}
+			wg.Wait()
+		}()
+
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("iteration %d: Close() did not return within 5s when called concurrently/multiple times", i)
+		}
+	}
+}
+
+func TestInvalidNumericOptionsReturnError(t *testing.T) {
+
+	dir := t.TempDir()
+
+	cases := []kue.Argument{
+		kue.LineSize(0),
+		kue.MemorySize(0),
+		kue.ThreadSize(0),
+	}
+
+	for _, opt := range cases {
+		_, err := kue.Search(kue.Directories(dir), kue.Words("x"), opt)
+		if err == nil {
+			t.Errorf("%v: want error for invalid value, got nil", opt)
+		}
+	}
+}
+
+func TestAndOrSearch(t *testing.T) {
+
+	dir := t.TempDir()
+
+	content := "apple banana\napple only\nbanana only\ncherry\n"
+	if err := os.WriteFile(filepath.Join(dir, "sample.txt"), []byte(content), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "apple_banana_named.txt"), []byte("irrelevant"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "apple_only_named.txt"), []byte("irrelevant"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// OR(デフォルト): いずれかのWordを含む行/ファイル名がヒットする
+	rec, err := kue.Search(kue.Directories(dir), kue.Words("apple", "banana"))
+	if err != nil {
+		t.Fatalf("kue.Search error: %v", err)
+	}
+	defer rec.Close()
+	all, err := receiveResults(rec)
+	if err != nil {
+		t.Errorf("kue Search receive error is not nil: %v", err)
+	}
+	if got := len(all["sample.txt"].Lines); got != 3 {
+		t.Errorf("OR search: want 3 matching lines, got %d", got)
+	}
+
+	// AND: 全てのWordを同一行に含む場合だけヒットする
+	recAnd, err := kue.Search(kue.Directories(dir), kue.Words("apple", "banana"), kue.And(true))
+	if err != nil {
+		t.Fatalf("kue.Search error: %v", err)
+	}
+	defer recAnd.Close()
+	allAnd, err := receiveResults(recAnd)
+	if err != nil {
+		t.Errorf("kue Search receive error is not nil: %v", err)
+	}
+	if got := len(allAnd["sample.txt"].Lines); got != 1 {
+		t.Errorf("AND search: want 1 matching line, got %d", got)
+	}
+	if allAnd["sample.txt"].Lines[0].Line != "apple banana" {
+		t.Errorf("AND search: want line %q, got %q", "apple banana", allAnd["sample.txt"].Lines[0].Line)
+	}
+
+	// ファイル名検索でもAND/ORが効くことを確認する
+	recFNOr, err := kue.Search(kue.Directories(dir), kue.Words("apple", "banana"), kue.Target(kue.TargetFileName))
+	if err != nil {
+		t.Fatalf("kue.Search error: %v", err)
+	}
+	defer recFNOr.Close()
+	allFNOr, err := receiveResults(recFNOr)
+	if err != nil {
+		t.Errorf("kue Search receive error is not nil: %v", err)
+	}
+	existsTest(t, allFNOr, "apple_banana_named.txt", "apple_only_named.txt")
+
+	recFNAnd, err := kue.Search(kue.Directories(dir), kue.Words("apple", "banana"), kue.And(true), kue.Target(kue.TargetFileName))
+	if err != nil {
+		t.Fatalf("kue.Search error: %v", err)
+	}
+	defer recFNAnd.Close()
+	allFNAnd, err := receiveResults(recFNAnd)
+	if err != nil {
+		t.Errorf("kue Search receive error is not nil: %v", err)
+	}
+	if len(allFNAnd) != 1 {
+		t.Errorf("filename AND search: want 1 file, got %d: %v", len(allFNAnd), allFNAnd)
+	}
+	existsTest(t, allFNAnd, "apple_banana_named.txt")
+}
+
+// context.Contextをキャンセルしても、パス探索ゴルーチン(sendPath)やワーカーが
+// チャネル送信でブロックしたまま残らない(ゴルーチンリークしない)ことを確認する
+func TestContextCancellationDoesNotLeakGoroutines(t *testing.T) {
+
+	runtime.GC()
+	time.Sleep(50 * time.Millisecond)
+	before := runtime.NumGoroutine()
+
+	for i := 0; i < 5; i++ {
+		ctx, cancel := context.WithCancel(context.Background())
+
+		rec, err := kue.Search(
+			kue.Context(ctx),
+			kue.Directories("./"),
+			kue.Words("e"),
+			kue.Recursion(true),
+		)
+		if err != nil {
+			t.Fatalf("kue.Search error: %v", err)
+		}
+		cancel() // 結果を1つも受け取る前に即キャンセルする
+
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			for {
+				select {
+				case _, ok := <-rec.ResultCh:
+					if !ok {
+						rec.Close()
+						return
+					}
+				case _, ok := <-rec.ErrCh:
+					if !ok {
+						rec.Close()
+						return
+					}
+				}
+			}
+		}()
+
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			t.Fatal("channels did not close within 5s after context cancellation; possible deadlock")
+		}
+	}
+
+	time.Sleep(300 * time.Millisecond)
+	runtime.GC()
+	after := runtime.NumGoroutine()
+
+	// マルチスレッド実行下の多少の揺れは許容しつつ、大幅な増加は
+	// ゴルーチンリークとみなす
+	if after > before+2 {
+		t.Errorf("possible goroutine leak after context cancellation: before=%d after=%d", before, after)
+	}
+}
+
+func TestScopeFileSearch(t *testing.T) {
+
+	dir := t.TempDir()
+
+	// apple/bananaが別々の行にあり、同一行には現れない
+	cross := "apple only\nbanana only\ncherry\n"
+	if err := os.WriteFile(filepath.Join(dir, "cross.txt"), []byte(cross), 0644); err != nil {
+		t.Fatal(err)
+	}
+	// appleしか出てこない(bananaは1度も現れない)
+	onlyApple := "apple stuff\nmore apple\n"
+	if err := os.WriteFile(filepath.Join(dir, "onlyapple.txt"), []byte(onlyApple), 0644); err != nil {
+		t.Fatal(err)
+	}
+	// apple/bananaが出揃った後にもう一度appleが現れる(ToLast差分の確認用)
+	growing := "apple only\nbanana only\napple again\n"
+	if err := os.WriteFile(filepath.Join(dir, "growing.txt"), []byte(growing), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// ScopeLine(デフォルト)+And: 同一行に両方無いのでcross.txtはヒットしない
+	recLine, err := kue.Search(kue.Directories(dir), kue.Words("apple", "banana"), kue.And(true))
+	if err != nil {
+		t.Fatalf("kue.Search error: %v", err)
+	}
+	defer recLine.Close()
+	allLine, err := receiveResults(recLine)
+	if err != nil {
+		t.Errorf("kue Search receive error is not nil: %v", err)
+	}
+	if _, ok := allLine["cross.txt"]; ok {
+		t.Errorf("ScopeLine+And: cross.txt should not match (words never share a line)")
+	}
+
+	// ScopeFile+And: ファイル内のどこかに両方出現すればヒットする
+	recFile, err := kue.Search(kue.Directories(dir), kue.Words("apple", "banana"), kue.And(true), kue.Scope(kue.ScopeFile))
+	if err != nil {
+		t.Fatalf("kue.Search error: %v", err)
+	}
+	defer recFile.Close()
+	allFile, err := receiveResults(recFile)
+	if err != nil {
+		t.Errorf("kue Search receive error is not nil: %v", err)
+	}
+
+	crossLines := allFile["cross.txt"].Lines
+	if len(crossLines) != 2 {
+		t.Fatalf("ScopeFile+And: cross.txt want 2 lines, got %d", len(crossLines))
+	}
+	if crossLines[0].Line != "apple only" || crossLines[1].Line != "banana only" {
+		t.Errorf("ScopeFile+And: cross.txt unexpected lines: %+v", crossLines)
+	}
+	if _, ok := allFile["onlyapple.txt"]; ok {
+		t.Errorf("ScopeFile+And: onlyapple.txt should not match (banana never occurs)")
+	}
+
+	// ScopeFile+And+ToLast(true): 両方出揃った後のマッチ行も引き続き集める
+	growLines := allFile["growing.txt"].Lines
+	if len(growLines) != 3 {
+		t.Fatalf("ScopeFile+And+ToLast(true): growing.txt want 3 lines, got %d", len(growLines))
+	}
+
+	// ScopeFile+And+ToLast(false): 両方出揃った時点で打ち切る
+	recFirst, err := kue.Search(kue.Directories(dir), kue.Words("apple", "banana"), kue.And(true), kue.Scope(kue.ScopeFile), kue.ToLast(false))
+	if err != nil {
+		t.Fatalf("kue.Search error: %v", err)
+	}
+	defer recFirst.Close()
+	allFirst, err := receiveResults(recFirst)
+	if err != nil {
+		t.Errorf("kue Search receive error is not nil: %v", err)
+	}
+	growLinesFirst := allFirst["growing.txt"].Lines
+	if len(growLinesFirst) != 2 {
+		t.Fatalf("ScopeFile+And+ToLast(false): growing.txt want 2 lines, got %d", len(growLinesFirst))
+	}
+	if growLinesFirst[0].Line != "apple only" || growLinesFirst[1].Line != "banana only" {
+		t.Errorf("ScopeFile+And+ToLast(false): growing.txt unexpected lines: %+v", growLinesFirst)
+	}
+}
+
+// ProgressChを読まない呼び出し元でもReceiver.Close()がハングしないことを確認する
+// (以前は800nsの非常に短い間隔で進捗をブロッキング送信しており、受信されないと
+// Close()が永久に止まっていた)
+func TestCloseDoesNotHangWithoutDrainingProgress(t *testing.T) {
+
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		rec, err := kue.Search(
+			kue.Directories("./"),
+			kue.Words("error"),
+			kue.Recursion(true),
+			kue.Pattern("*.go"),
+		)
+		if err != nil {
+			t.Errorf("kue Search error is not nil: %v", err)
+			return
+		}
+
+		// ProgressChとErrChはあえて読まない
+		for range rec.ResultCh {
+		}
+		rec.Close()
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Receiver.Close() did not return within 5s; possible deadlock")
+	}
+}
+
+func receiveResults(rec *kue.Receiver) (map[string]*kue.Result, error) {
+
+	ended := false
+	rtn := make(map[string]*kue.Result)
+	var rtnErr error
+
+	for {
+		select {
+		case result, ok := <-rec.ResultCh:
+			if !ok {
+				ended = true
+				break
+			}
+
+			rtn[result.RelativePath] = result
+		case err, ok := <-rec.ErrCh:
+			if !ok {
+				ended = true
+				break
+			}
+			rtnErr = errors.Join(rtnErr, err)
+		}
+		if ended {
+			break
+		}
+	}
+
+	return rtn, rtnErr
+}
+
+func existsTest(t *testing.T, res map[string]*kue.Result, files ...string) {
+	fmt.Println(res)
+	for _, f := range files {
+		if _, ok := res[f]; !ok {
+			t.Errorf("kue Search receive not found [%s]", f)
+		}
+	}
+}
