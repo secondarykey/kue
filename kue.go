@@ -207,7 +207,7 @@ func Search(params ...Argument) (*Receiver, error) {
 		fch := make(chan *pathSet, args.threadSize)
 		go func() {
 			for _, f := range args.FSs {
-				sendPath(ctx, fch, f.fsys, f.root, ".", args.Recursion, args.Patterns, prog, rec.ErrCh)
+				sendPath(ctx, fch, f.fsys, f.root, ".", args.Recursion, args.Patterns, args.ExcludePatterns, prog, rec.ErrCh)
 			}
 			slog.Info("Search Path Done(Close)")
 			close(fch)
@@ -267,7 +267,7 @@ func Search(params ...Argument) (*Receiver, error) {
 // rdはfs.ReadDirFSに限らず任意のfs.FSでよい(fs.ReadDir()がfs.ReadDirFSを
 // 実装していれば使い、そうでなければOpen+ReadDirFile経由でフォールバック
 // してくれるため)。
-func sendPath(ctx context.Context, ch chan *pathSet, rd fs.FS, root string, p string, r bool, ptns []string, prog *Progress, errCh chan error) {
+func sendPath(ctx context.Context, ch chan *pathSet, rd fs.FS, root string, p string, r bool, ptns []string, exPtns []string, prog *Progress, errCh chan error) {
 
 	if ctx.Err() != nil {
 		return
@@ -289,6 +289,27 @@ func sendPath(ctx context.Context, ch chan *pathSet, rd fs.FS, root string, p st
 		}
 
 		n := info.Name()
+
+		excluded := false
+		for _, ptn := range exPtns {
+			m, err := path.Match(ptn, n)
+			if err != nil {
+				select {
+				case errCh <- xerrors.Errorf("path.Match(exclude) error: %w", err):
+				case <-ctx.Done():
+					return
+				}
+				continue
+			}
+			if m {
+				excluded = true
+				break
+			}
+		}
+		if excluded {
+			continue
+		}
+
 		//t := filepath.Join(p, n)
 		t := n
 		if p != "." {
@@ -299,7 +320,7 @@ func sendPath(ctx context.Context, ch chan *pathSet, rd fs.FS, root string, p st
 		if info.IsDir() {
 			//再帰
 			if r {
-				sendPath(ctx, ch, rd, root, t, r, ptns, prog, errCh)
+				sendPath(ctx, ch, rd, root, t, r, ptns, exPtns, prog, errCh)
 			}
 		} else {
 

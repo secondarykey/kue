@@ -65,12 +65,52 @@ func TestRecursionSearch(t *testing.T) {
 		t.Errorf("kue Search receive error is not nil: %v", err)
 	}
 
-	if len(all) != 7 {
-		t.Errorf("test search 7 file: %d", len(all))
+	if len(all) != 8 {
+		t.Errorf("test search 8 file: %d", len(all))
 	}
 
 	// kue.Result.RelativePath はio/fsの規約通り常に "/" 区切り
-	existsTest(t, all, "_cmd/httpsample/main.go")
+	existsTest(t, all, "_cmd/httpsample/main.go", "_cmd/kue/services/search_service.go")
+}
+
+func TestExcludeSearch(t *testing.T) {
+
+	dir := t.TempDir()
+
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("needle\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	nm := filepath.Join(dir, "node_modules")
+	if err := os.MkdirAll(nm, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(nm, "lib.js"), []byte("needle\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	rec, err := kue.Search(
+		kue.Directories(dir),
+		kue.Words("needle"),
+		kue.Recursion(true),
+		kue.Exclude("node_modules"),
+	)
+	if err != nil {
+		t.Fatalf("kue.Search() error: %v", err)
+	}
+	defer rec.Close()
+
+	all, err := receiveResults(rec)
+	if err != nil {
+		t.Fatalf("receiveResults() error: %v", err)
+	}
+
+	existsTest(t, all, "main.go")
+	if _, ok := all["node_modules/lib.js"]; ok {
+		t.Errorf("node_modules/lib.js should have been excluded by kue.Exclude, but was found")
+	}
+	if len(all) != 1 {
+		t.Errorf("expected 1 file, got %d: %v", len(all), all)
+	}
 }
 
 func TestTargetFileNameSearch(t *testing.T) {

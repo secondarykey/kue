@@ -51,8 +51,9 @@ type Arguments struct {
 
 	FSs []fsRoot
 	//Dirs      []string
-	Patterns  []string
-	Recursion bool
+	Patterns        []string
+	ExcludePatterns []string
+	Recursion       bool
 
 	Words  []string
 	And    bool
@@ -297,9 +298,25 @@ func FS(name string, fsys fs.FS) Argument {
 	}
 }
 
+// Pattern sets glob patterns (";"-separated for multiple, e.g. "*.go;*.md")
+// that a file's base name must match to be searched. Repeated calls replace
+// the previous patterns.
 func Pattern(ptn string) Argument {
 	return func(args *Arguments) error {
 		args.Patterns = parsePatterns(ptn)
+		return nil
+	}
+}
+
+// Exclude sets glob patterns (";"-separated for multiple) matched against
+// the base name of every file and directory encountered during traversal.
+// A matching directory is not recursed into at all (so this prunes
+// traversal cost, not just filters results afterwards) and a matching file
+// is skipped. Useful for e.g. kue.Exclude("node_modules;.git;vendor").
+// Repeated calls replace the previous patterns.
+func Exclude(ptn string) Argument {
+	return func(args *Arguments) error {
+		args.ExcludePatterns = parsePatterns(ptn)
 		return nil
 	}
 }
