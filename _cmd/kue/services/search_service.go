@@ -27,6 +27,11 @@ type SearchOptions struct {
 	// Exclude holds space-separated glob patterns (see kue.Exclude), e.g.
 	// "node_modules .git *.zip".
 	Exclude string
+	// IgnoreCase enables ASCII case-insensitive matching (see kue.Lowwer).
+	IgnoreCase bool
+	// FileNameOnly matches Words against file names instead of file
+	// contents, without opening/reading files (see kue.Target).
+	FileNameOnly bool
 }
 
 // ProgressEvent is the EventSearchProgress payload: a JSON-friendly snapshot
@@ -93,6 +98,11 @@ func (s *SearchService) Search(opts SearchOptions) error {
 	words := strings.Fields(opts.Words)
 	exclude := strings.Fields(opts.Exclude)
 
+	target := kue.TargetContent
+	if opts.FileNameOnly {
+		target = kue.TargetFileName
+	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 
 	s.mu.Lock()
@@ -107,6 +117,8 @@ func (s *SearchService) Search(opts SearchOptions) error {
 		kue.Words(words...),
 		kue.Recursion(opts.Recursive),
 		kue.Exclude(exclude...),
+		kue.Lowwer(opts.IgnoreCase),
+		kue.Target(target),
 		kue.Context(ctx),
 	)
 	if err != nil {

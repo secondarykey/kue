@@ -8,6 +8,8 @@ function App() {
   const [directory, setDirectory] = useState('')
   const [words, setWords] = useState('')
   const [exclude, setExclude] = useState('')
+  const [ignoreCase, setIgnoreCase] = useState(false)
+  const [fileNameOnly, setFileNameOnly] = useState(false)
   const [recursive, setRecursive] = useState(true)
   const [results, setResults] = useState<Result[]>([])
   const [searching, setSearching] = useState(false)
@@ -17,9 +19,8 @@ function App() {
   // than can be rendered as DOM nodes without the UI hanging, so lines are
   // only rendered for files the user has expanded.
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
-  // Advanced settings (currently just Exclude) are hidden by default so the
-  // common case stays a two-field form; more advanced options can join
-  // Exclude in this panel later.
+  // Advanced settings (Exclude, case sensitivity, file-name-only) are
+  // hidden by default so the common case stays a simple form.
   const [advancedOpen, setAdvancedOpen] = useState(false)
 
   // Results/progress arrive as events, not as the Search() return value (a
@@ -94,7 +95,14 @@ function App() {
     setExpanded(new Set())
     setSearching(true)
     try {
-      await SearchService.Search({ Directory: directory, Words: words, Recursive: recursive, Exclude: exclude })
+      await SearchService.Search({
+        Directory: directory,
+        Words: words,
+        Recursive: recursive,
+        Exclude: exclude,
+        IgnoreCase: ignoreCase,
+        FileNameOnly: fileNameOnly,
+      })
     } catch (err) {
       setError(String(err))
       setSearching(false)
@@ -168,6 +176,24 @@ function App() {
                 onKeyDown={(e) => e.key === 'Enter' && runSearch()}
                 placeholder="Exclude (space separated globs, e.g. node_modules .git *.zip pkg/mod)"
               />
+            </div>
+            <div className="field-row">
+              <label className="checkbox">
+                <input
+                  type="checkbox"
+                  checked={ignoreCase}
+                  onChange={(e) => setIgnoreCase(e.target.checked)}
+                />
+                Ignore case
+              </label>
+              <label className="checkbox">
+                <input
+                  type="checkbox"
+                  checked={fileNameOnly}
+                  onChange={(e) => setFileNameOnly(e.target.checked)}
+                />
+                Search file names only
+              </label>
             </div>
           </div>
         )}

@@ -54,12 +54,23 @@ it down (e.g. an entire drive, or a directory containing `node_modules` or a
 Go module cache) can take a very long time or turn up an unmanageably large
 number of results.
 
+## Advanced settings
+
+Exclude, case-insensitive matching, and file-name-only search are power-user
+settings, so they live in a collapsed-by-default "Advanced" panel rather
+than the main form:
+
+- Exclude — space-separated globs (e.g. `node_modules .git *.zip pkg/mod`),
+  passed to `kue.Exclude`.
+- Ignore case — `kue.Lowwer`.
+- Search file names only — `kue.Target(kue.TargetFileName)` instead of the
+  default content search.
+
 ## Remembering the last search
 
-The UI exposes `kue.Exclude` as a space-separated globs field (e.g.
-`node_modules .git *.zip`). Directory and Exclude are saved (via
-`internal/settings.Repository`, JSON under `os.UserConfigDir()/kue/`) every
-time a search successfully starts, and the frontend loads them back on
-mount via `SearchService.LastSearch()` to prefill the form. Words/Recursive
-are intentionally not remembered — they change per-search far more often
-than the directory/exclude set does.
+Directory and Exclude are saved (via `internal/settings.Repository`, JSON
+under `os.UserConfigDir()/kue/`) every time a search successfully starts,
+and the frontend loads them back on mount via `SearchService.LastSearch()`
+to prefill the form. Words/Recursive/Ignore case/Search file names only are
+intentionally not remembered — they change per-search far more often than
+the directory/exclude set does.

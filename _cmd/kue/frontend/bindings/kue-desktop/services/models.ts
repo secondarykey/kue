@@ -34,4 +34,15 @@ export interface SearchOptions {
      * "node_modules .git *.zip".
      */
     "Exclude": string;
+
+    /**
+     * IgnoreCase enables ASCII case-insensitive matching (see kue.Lowwer).
+     */
+    "IgnoreCase": boolean;
+
+    /**
+     * FileNameOnly matches Words against file names instead of file
+     * contents, without opening/reading files (see kue.Target).
+     */
+    "FileNameOnly": boolean;
 }
