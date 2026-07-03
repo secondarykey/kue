@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"testing"
 	"testing/fstest"
@@ -484,6 +485,84 @@ func TestBinaryOption(t *testing.T) {
 	}
 	if _, ok := allBin["sample.bin"]; !ok {
 		t.Errorf("Binary(true): binary file should be searched")
+	}
+}
+
+// 末尾に改行がないファイルでも、最後の行(改行なしの断片)が検索対象になる。
+// 以前はEOF時にバッファへ残った断片を行として処理しなかったため、"foo"だけで
+// 終わる(改行なし)ファイルがWords("foo")にヒットしなかった。
+func TestLastLineWithoutTrailingNewline(t *testing.T) {
+
+	dir := t.TempDir()
+
+	if err := os.WriteFile(filepath.Join(dir, "tail.txt"), []byte("first\nsecond foo"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "single.txt"), []byte("foo"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	rec, err := kue.Search(kue.Directories(dir), kue.Words("foo"))
+	if err != nil {
+		t.Fatalf("kue.Search error: %v", err)
+	}
+	defer rec.Close()
+	all, err := receiveResults(rec)
+	if err != nil {
+		t.Errorf("kue Search receive error is not nil: %v", err)
+	}
+
+	tail, ok := all["tail.txt"]
+	if !ok {
+		t.Fatalf("tail.txt not found (last line without trailing newline was skipped): %v", all)
+	}
+	if len(tail.Lines) != 1 || tail.Lines[0].Line != "second foo" || tail.Lines[0].Row != 2 {
+		t.Errorf("tail.txt: want 1 line %q at row 2, got %+v", "second foo", tail.Lines)
+	}
+
+	single, ok := all["single.txt"]
+	if !ok {
+		t.Fatalf("single.txt not found (newline-less single-line file was skipped): %v", all)
+	}
+	if len(single.Lines) != 1 || single.Lines[0].Line != "foo" {
+		t.Errorf("single.txt: want 1 line %q, got %+v", "foo", single.Lines)
+	}
+}
+
+// Binary(true)のとき、バイナリ判定(nullバイト)後もファイルの最後まで走査が
+// 続くこと。以前はdefaultSearcher.Search()がargs.Binaryの値を見ずにバイナリ
+// 検出時点でbreakしていたため、MemorySizeより大きいバイナリファイルでは
+// nullバイトを含む最初のチャンクまでしか検索されなかった。
+func TestBinarySearchesBeyondFirstChunk(t *testing.T) {
+
+	dir := t.TempDir()
+
+	// 先頭にnullバイト、その後にMemorySizeを大きく超える詰め物を挟み、
+	// 検索語はファイル後半にだけ置く
+	content := "\x00\n" + strings.Repeat("x", 256) + "\nsecret data\n"
+	if err := os.WriteFile(filepath.Join(dir, "sample.bin"), []byte(content), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	rec, err := kue.Search(kue.Directories(dir), kue.Words("secret"), kue.Binary(true), kue.MemorySize(16))
+	if err != nil {
+		t.Fatalf("kue.Search error: %v", err)
+	}
+	defer rec.Close()
+	all, err := receiveResults(rec)
+	if err != nil {
+		t.Errorf("kue Search receive error is not nil: %v", err)
+	}
+
+	res, ok := all["sample.bin"]
+	if !ok {
+		t.Fatalf("sample.bin not found (scan stopped at the first chunk containing the null byte): %v", all)
+	}
+	if !res.Binary {
+		t.Errorf("sample.bin should be marked binary")
+	}
+	if len(res.Lines) != 1 || res.Lines[0].Line != "secret data" {
+		t.Errorf("want 1 matching line %q in the latter half of the file, got %+v", "secret data", res.Lines)
 	}
 }
 
