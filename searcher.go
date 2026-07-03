@@ -25,8 +25,8 @@ func (s *defaultSearcher) Search(r io.Reader) (*Result, error) {
 
 	scanner := newScanner(r, s.args)
 	for scanner.Scan() {
-		if scanner.Result.Binary {
-			//終わってもいいか判定
+		if scanner.Result.Binary && !s.args.Binary {
+			//バイナリを検索対象にしない場合はここで打ち切る
 			break
 		} else if scanner.Result.Found() {
 			//終わってもいいか判定
@@ -141,10 +141,15 @@ func (s *scanner) Scan() bool {
 	idx := 0
 	for {
 		nl := bytes.IndexByte(buf[idx:limit], '\n')
-		if nl == -1 {
+		//EOFに達している場合は、改行で終わらない末尾の断片も最終行として処理する
+		final := nl == -1
+		if final && (!s.ended || idx >= limit) {
 			break
 		}
-		pos := idx + nl
+		pos := limit
+		if !final {
+			pos = idx + nl
+		}
 
 		//この行(idx..pos)に出現しているWordを数える
 		matched := 0
@@ -195,6 +200,11 @@ func (s *scanner) Scan() bool {
 					return true
 				}
 			}
+		}
+
+		if final {
+			idx = limit
+			break
 		}
 
 		//この行で消費したWordだけ、次の出現位置を再検索する
