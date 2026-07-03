@@ -3,8 +3,9 @@ package kue
 import (
 	"bytes"
 	"io"
-	"log/slog"
 )
+
+var newline = []byte{'\n'}
 
 type Searcher interface {
 	Init(*Arguments) error
@@ -42,11 +43,21 @@ type scanner struct {
 	reader io.Reader
 
 	args  *Arguments
-	buf   []byte
 	words [][]byte
 
+	// bufはローリングバッファ。buf[:length]が未処理のデータで、Scanごとに
+	// 前回の残り(最後の改行以降の行の断片)を先頭へ詰め直し、その後ろへ
+	// 読み足す。バッファ自体は使い回すので、1チャンクごとの確保・全体
+	// コピーは発生しない(1行がバッファより長い場合だけ倍々に広げる)
+	buf    []byte
+	length int
+
+	// lowerBufはLowwer時にASCII小文字化したコピーを置く使い回しの
+	// スクラッチ領域、existは各Wordのチャンク内出現位置(使い回し)
+	lowerBuf []byte
+	exist    []int
+
 	line   int
-	remain *bytes.Buffer
 	ended  bool
 	Result *Result
 
@@ -72,12 +83,11 @@ func newScanner(r io.Reader, args *Arguments) *scanner {
 			s.words[i] = toLowerASCII(s.words[i])
 		}
 	}
+	s.exist = make([]int, len(s.words))
 	s.seen = make([]bool, len(s.words))
 	s.line = 1
 	s.ended = false
 
-	var remain bytes.Buffer
-	s.remain = &remain
 	var result Result
 	s.Result = &result
 
@@ -90,23 +100,22 @@ func (s *scanner) Scan() bool {
 		return false
 	}
 
-	//s.bufの中身を更新しないといけない(容量いっぱいまで読み直す)
-	size, err := s.reader.Read(s.buf[:cap(s.buf)])
+	//前回の残りがバッファを使い切っている場合は1行がバッファより長い
+	//ということなので、読み足す余地を作るために倍に広げる
+	if s.length == len(s.buf) {
+		nb := make([]byte, len(s.buf)*2)
+		copy(nb, s.buf)
+		s.buf = nb
+	}
+
+	//残りの後ろへ容量いっぱいまで読み足す
+	size, _ := s.reader.Read(s.buf[s.length:])
 	if size == 0 {
 		s.ended = true
-		s.buf = make([]byte, 0)
-	} else {
-		s.buf = s.buf[:size]
 	}
+	s.length += size
 
-	//remain added
-	_, err = s.remain.Write(s.buf)
-	if err != nil {
-		slog.Warn(err.Error())
-		return false
-	}
-
-	buf := s.remain.Bytes()
+	buf := s.buf[:s.length]
 
 	//バイナリ判定(nullバイトの有無)。バイナリを対象外にする場合はそこまでしか処理しない
 	limit := len(buf)
@@ -119,14 +128,18 @@ func (s *scanner) Scan() bool {
 
 	//大文字小文字を区別しない場合は、探索用にASCII範囲だけ小文字化したコピーを
 	//作る(位置・長さは元のbufと1対1で対応するので、行テキストの抽出には
-	//引き続き元のbufを使う)
+	//引き続き元のbufを使う)。スクラッチ領域は使い回して確保を避ける
 	searchBuf := buf
 	if s.args.Lowwer {
-		searchBuf = toLowerASCII(buf)
+		if cap(s.lowerBuf) < len(buf) {
+			s.lowerBuf = make([]byte, len(buf))
+		}
+		searchBuf = s.lowerBuf[:len(buf)]
+		toLowerASCIIInto(searchBuf, buf)
 	}
 
 	//各Wordについて、現在のbuf内での出現位置を探しておく
-	exist := make([]int, len(s.words))
+	exist := s.exist
 	for i, w := range s.words {
 		exist[i] = -1
 		if limit > 0 {
@@ -140,6 +153,32 @@ func (s *scanner) Scan() bool {
 
 	idx := 0
 	for {
+		//現在位置以降で最初に出現するWordの位置。これより手前で終わる行は
+		//マッチし得ないので、1行ずつ調べずにまとめて読み飛ばすために使う
+		first := -1
+		for _, e := range exist {
+			if e != -1 && (first == -1 || e < first) {
+				first = e
+			}
+		}
+
+		if first == -1 {
+			//このチャンクにWordはもう出現しない。残りの完結行を
+			//まとめて読み飛ばし、行番号だけ進める
+			if last := bytes.LastIndexByte(buf[idx:limit], '\n'); last != -1 {
+				s.line += bytes.Count(buf[idx:idx+last+1], newline)
+				idx += last + 1
+			}
+			break
+		}
+
+		if first > idx {
+			if last := bytes.LastIndexByte(buf[idx:first], '\n'); last != -1 {
+				s.line += bytes.Count(buf[idx:idx+last+1], newline)
+				idx += last + 1
+			}
+		}
+
 		nl := bytes.IndexByte(buf[idx:limit], '\n')
 		if nl == -1 {
 			break
@@ -221,9 +260,8 @@ func (s *scanner) Scan() bool {
 		return false
 	}
 
-	remain := buf[idx:]
-	//余った文字列を残す
-	s.remain = bytes.NewBuffer(remain)
+	//余った断片(最後の改行以降)をバッファの先頭へ詰め直して次回へ持ち越す
+	s.length = copy(s.buf, buf[idx:])
 
 	return true
 }
@@ -256,11 +294,17 @@ func allSeen(seen []bool) bool {
 // sequences) are left untouched, so non-ASCII case folding is not supported.
 func toLowerASCII(b []byte) []byte {
 	out := make([]byte, len(b))
-	for i, c := range b {
+	toLowerASCIIInto(out, b)
+	return out
+}
+
+// toLowerASCIIInto is toLowerASCII writing into a caller-supplied buffer
+// (len(dst) must be >= len(src)) so per-chunk scratch space can be reused.
+func toLowerASCIIInto(dst, src []byte) {
+	for i, c := range src {
 		if c >= 'A' && c <= 'Z' {
 			c += 'a' - 'A'
 		}
-		out[i] = c
+		dst[i] = c
 	}
-	return out
 }

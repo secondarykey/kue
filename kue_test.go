@@ -34,15 +34,15 @@ func TestSearch(t *testing.T) {
 	defer rec.Close()
 
 	all, err := receiveResults(rec)
-	if len(all) != 4 {
-		t.Errorf("test search 4 file: %d", len(all))
+	if len(all) != 5 {
+		t.Errorf("test search 5 file: %d", len(all))
 	}
 	if err != nil {
 		t.Errorf("kue Search receive error is not nil: %v", err)
 	}
 
 	// argument.goは"fstest.MapFS"のコメントに"test"を含むためヒットする
-	existsTest(t, all, "argument.go", "argument_test.go", "kue_test.go", "CLAUDE.md")
+	existsTest(t, all, "argument.go", "argument_test.go", "kue_test.go", "searcher_bench_test.go", "CLAUDE.md")
 }
 
 func TestRecursionSearch(t *testing.T) {

@@ -90,7 +90,9 @@ func defaultArguments() *Arguments {
 	args.LineSize = 256
 	args.tooLargeText = "...(TooLarge)"
 
-	args.memorySize = 1024 * 16
+	//読み込みバッファ。16KBに対して64KBはRead回数が1/4になり実ファイル検索で
+	//1割ほど速く、256KB以上は数%しか伸びないので64KBをデフォルトにしている
+	args.memorySize = 1024 * 64
 	m := runtime.GOMAXPROCS(0)
 
 	args.threadSize = m / 2
