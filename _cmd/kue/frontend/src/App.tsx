@@ -178,9 +178,11 @@ function App() {
       {(searching || results.length > 0) && (
         <div className="results">
           <p className="results-summary">
-            {searching ? 'Searching… ' : ''}
-            {results.length} file{results.length === 1 ? '' : 's'}, {totalMatches} match{totalMatches === 1 ? '' : 'es'}
-            {progress && !progress.complete && ` (${progress.filesScanned} scanned)`}
+            {searching && <span className="results-status">Searching… </span>}
+            <span className="results-fraction">{results.length}/{progress?.filesScanned ?? 0}</span> files
+            {totalMatches > 0 && (
+              <span className="results-extra"> ({totalMatches} line{totalMatches === 1 ? '' : 's'})</span>
+            )}
           </p>
           {results.map((r) => {
             const key = r.root + '/' + r.path

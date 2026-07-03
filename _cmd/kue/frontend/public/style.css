@@ -146,6 +146,21 @@ body {
     font-size: 12.5px;
 }
 
+.results-status {
+    color: var(--text);
+}
+
+.results-fraction {
+    color: var(--text);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.results-extra {
+    color: var(--muted);
+    font-size: 11px;
+}
+
 .result {
     margin-bottom: 2px;
 }
