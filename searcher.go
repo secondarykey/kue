@@ -107,9 +107,6 @@ func (s *scanner) Scan() bool {
 	}
 
 	buf := s.remain.Bytes()
-	if buf == nil {
-		slog.Warn("buf is nil")
-	}
 
 	//バイナリ判定(nullバイトの有無)。バイナリを対象外にする場合はそこまでしか処理しない
 	limit := len(buf)
