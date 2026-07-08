@@ -240,6 +240,16 @@ body {
     font-size: 11px;
 }
 
+/* Sentinel at the bottom of the result list; scrolling it into view loads
+   the next page of results (see MainWindow.tsx). */
+.results-more {
+    padding: 0.8rem 0;
+    text-align: center;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+}
+
 .result {
     margin-bottom: 2px;
 }

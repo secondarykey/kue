@@ -13,6 +13,9 @@ const WINDOW_WIDTH = 1000
 const COMPACT_WINDOW_HEIGHT = 100
 const EXPANDED_WINDOW_HEIGHT = 760
 const RESIZE_ANIMATION_MS = 220
+// How many result files are rendered at once; scrolling to the bottom of the
+// list reveals the next page (see the IntersectionObserver effect below).
+const RESULT_PAGE_SIZE = 100
 
 function MainWindow() {
   const [words, setWords] = useState('')
@@ -24,6 +27,11 @@ function MainWindow() {
   // than can be rendered as DOM nodes without the UI hanging, so lines are
   // only rendered for files the user has expanded.
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  // All results stay in memory, but only the first visibleCount file headers
+  // are rendered: a search can match tens of thousands of files, and mounting
+  // a header per file would both bloat the DOM and make the per-result
+  // re-render during a running search grow with the result count.
+  const [visibleCount, setVisibleCount] = useState(RESULT_PAGE_SIZE)
   // Search settings (Directory, Recursive, Exclude, case sensitivity,
   // file-name-only) now live in named presets, edited in the separate
   // Settings window (see SettingsWindow.tsx); this window only picks one.
@@ -40,6 +48,8 @@ function MainWindow() {
   const searchingRef = useRef(searching)
   searchingRef.current = searching
   const wordsInputRef = useRef<HTMLInputElement>(null)
+  const resultsRef = useRef<HTMLDivElement>(null)
+  const sentinelRef = useRef<HTMLDivElement>(null)
 
   // Focus the search box on startup so the user can start typing immediately.
   useEffect(() => {
@@ -149,6 +159,29 @@ function MainWindow() {
     })
   }
 
+  const hasMoreResults = results.length > visibleCount
+
+  // Reveal the next page when the sentinel at the bottom of the list scrolls
+  // into view. Recreated whenever visibleCount grows or the sentinel
+  // (un)mounts so a sentinel that is still in view after a page is appended
+  // immediately triggers the next page.
+  useEffect(() => {
+    const sentinel = sentinelRef.current
+    if (!sentinel) {
+      return
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisibleCount((c) => c + RESULT_PAGE_SIZE)
+        }
+      },
+      { root: resultsRef.current, rootMargin: '200px 0px' },
+    )
+    observer.observe(sentinel)
+    return () => observer.disconnect()
+  }, [hasMoreResults, visibleCount])
+
   const selectedPreset = presets.find((p) => p.name === selectedName) ?? null
 
   const selectPreset = (name: string) => {
@@ -164,6 +197,7 @@ function MainWindow() {
     setProgress(null)
     setError('')
     setExpanded(new Set())
+    setVisibleCount(RESULT_PAGE_SIZE)
     setSearching(true)
     try {
       await SearchService.Search({
@@ -193,6 +227,7 @@ function MainWindow() {
     setProgress(null)
     setError('')
     setExpanded(new Set())
+    setVisibleCount(RESULT_PAGE_SIZE)
     wordsInputRef.current?.focus()
   }
 
@@ -267,7 +302,7 @@ function MainWindow() {
       {error && <p className="error">{error}</p>}
 
       {(searching || results.length > 0) && (
-        <div className="results">
+        <div className="results" ref={resultsRef}>
           <p className="results-summary">
             {searching && <span className="results-status">Searching… </span>}
             <span className="results-fraction">{results.length}/{progress?.filesScanned ?? 0}</span> files
@@ -275,7 +310,7 @@ function MainWindow() {
               <span className="results-extra"> ({totalMatches} line{totalMatches === 1 ? '' : 's'})</span>
             )}
           </p>
-          {results.map((r) => {
+          {results.slice(0, visibleCount).map((r) => {
             const key = r.root + '/' + r.path
             const isOpen = expanded.has(key)
             const lineCount = r.lines?.length ?? 0
@@ -296,6 +331,11 @@ function MainWindow() {
               </div>
             )
           })}
+          {hasMoreResults && (
+            <div className="results-more" ref={sentinelRef}>
+              Showing {visibleCount} of {results.length} files
+            </div>
+          )}
         </div>
       )}
 
