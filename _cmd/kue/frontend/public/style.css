@@ -121,6 +121,23 @@ body {
     cursor: pointer;
 }
 
+/* Directory/Exclude keep their original (smaller) size; only the main
+   search box was scaled up. */
+.settings-panel .field {
+    font-size: 14px;
+    padding: 8px 10px;
+}
+.settings-panel .input-group .field {
+    padding-right: 96px;
+}
+.settings-panel .field-btn {
+    top: 4px;
+    right: 4px;
+    bottom: 4px;
+    padding: 0 14px;
+    font-size: 13px;
+}
+
 .error {
     color: #ff8a8a;
     font-size: 13px;
