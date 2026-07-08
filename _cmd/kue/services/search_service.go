@@ -9,7 +9,6 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"kue"
-	"kue-desktop/internal/settings"
 )
 
 // Event names emitted by SearchService.Search while a search is running.
@@ -62,24 +61,10 @@ type DoneEvent struct {
 type SearchService struct {
 	mu     sync.Mutex
 	cancel context.CancelFunc
-
-	// repo persists Directory/Exclude between runs. May be nil (persistence
-	// disabled) if the repository couldn't be created; see NewSearchService.
-	repo *settings.Repository
 }
 
-func NewSearchService(repo *settings.Repository) *SearchService {
-	return &SearchService{repo: repo}
-}
-
-// LastSearch returns the Directory/Exclude values saved by the most recent
-// successful Search call, or a zero LastSearch if none has been saved yet
-// (or persistence is disabled).
-func (s *SearchService) LastSearch() (settings.LastSearch, error) {
-	if s.repo == nil {
-		return settings.LastSearch{}, nil
-	}
-	return s.repo.Load()
+func NewSearchService() *SearchService {
+	return &SearchService{}
 }
 
 // Search starts a kue search over Directory for the space-separated Words
@@ -124,13 +109,6 @@ func (s *SearchService) Search(opts SearchOptions) error {
 	if err != nil {
 		cancel()
 		return err
-	}
-
-	if s.repo != nil {
-		last := settings.LastSearch{Directory: opts.Directory, Exclude: opts.Exclude}
-		if err := s.repo.Save(last); err != nil {
-			slog.Warn("failed to save last search settings", "error", err)
-		}
 	}
 
 	go s.stream(ctx, rec)

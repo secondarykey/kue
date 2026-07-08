@@ -10,6 +10,9 @@ import type { Events } from "@wailsio/runtime";
 import type * as kue$0 from "../../../../../kue/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import type * as settings$0 from "../../../../../kue-desktop/internal/settings/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import type * as services$0 from "../../../../../kue-desktop/services/models.js";
 
 declare module "@wailsio/runtime" {
@@ -18,6 +21,7 @@ declare module "@wailsio/runtime" {
             "search:done": services$0.DoneEvent;
             "search:progress": services$0.ProgressEvent;
             "search:result": kue$0.Result | null;
+            "settings:changed": settings$0.Store;
         }
     }
 }

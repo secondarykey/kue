@@ -26,22 +26,27 @@ func init() {
 	application.RegisterEvent[*kue.Result](services.EventSearchResult)
 	application.RegisterEvent[services.ProgressEvent](services.EventSearchProgress)
 	application.RegisterEvent[services.DoneEvent](services.EventSearchDone)
+	// Registered so the binding generator emits a typed JS/TS API for the
+	// event SettingsService emits when presets change (see
+	// services/settings_service.go).
+	application.RegisterEvent[settings.Store](services.EventSettingsChanged)
 }
 
 func main() {
 
 	repo, err := settings.NewRepository("kue")
 	if err != nil {
-		// Non-fatal: SearchService just won't remember Directory/Exclude
+		// Non-fatal: SettingsService just won't remember search presets
 		// between runs.
-		slog.Warn("failed to open settings repository; last-search values will not be remembered", "error", err)
+		slog.Warn("failed to open settings repository; search presets will not be remembered", "error", err)
 	}
 
 	app := application.New(application.Options{
 		Name:        "kue",
 		Description: "Search files with the kue library",
 		Services: []application.Service{
-			application.NewService(services.NewSearchService(repo)),
+			application.NewService(services.NewSearchService()),
+			application.NewService(services.NewSettingsService(repo)),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

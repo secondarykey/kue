@@ -20,10 +20,6 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as settings$0 from "../internal/settings/models.js";
-
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
 /**
@@ -32,15 +28,6 @@ import * as $models from "./models.js";
  */
 export function Cancel(): $CancellablePromise<void> {
     return $Call.ByID(815876521);
-}
-
-/**
- * LastSearch returns the Directory/Exclude values saved by the most recent
- * successful Search call, or a zero LastSearch if none has been saved yet
- * (or persistence is disabled).
- */
-export function LastSearch(): $CancellablePromise<settings$0.LastSearch> {
-    return $Call.ByID(209698431);
 }
 
 /**
