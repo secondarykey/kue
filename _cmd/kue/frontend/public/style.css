@@ -117,6 +117,8 @@ body {
     font-size: 26px;
 }
 
+/* Kept faint so the clear (X) button isn't mistaken for the Cancel button
+   that appears next to it while a search is running. */
 .field-btn-icon-sm {
     width: 48px;
     padding: 0;
@@ -124,10 +126,12 @@ body {
     color: var(--muted);
     border: none;
     background: inherit;
+    opacity: 0.5;
 }
 .field-btn-icon-sm:hover {
     background: inherit;
     color: var(--text);
+    opacity: 1;
 }
 
 .checkbox {

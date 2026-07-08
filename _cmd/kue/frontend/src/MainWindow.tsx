@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import { Events, Window as WailsWindow } from '@wailsio/runtime'
-import { FiSearch, FiSettings, FiX } from 'react-icons/fi'
+import { FiSearch, FiSettings, FiStopCircle, FiX } from 'react-icons/fi'
 import { SearchService, SettingsService } from '../bindings/kue-desktop/services'
 import type { Result } from '../bindings/kue/models'
 import type { ProgressEvent as SearchProgress } from '../bindings/kue-desktop/services/models'
@@ -255,7 +255,7 @@ function MainWindow() {
               )}
               {searching ? (
                 <button className="field-btn field-btn-icon" onClick={cancelSearch} aria-label="Cancel" title="Cancel">
-                  <FiX />
+                  <FiStopCircle />
                 </button>
               ) : (
                 <button
