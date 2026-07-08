@@ -31,7 +31,7 @@ body {
 
 #root { display: contents; }
 
-.field, .btn, .checkbox, .result, .window-menu {
+.field, .btn, .field-btn, .checkbox, .result, .window-menu {
     --wails-draggable: no-drag;
 }
 
@@ -69,6 +69,41 @@ body {
     user-select: text;
 }
 .field::placeholder { color: rgba(154, 166, 192, 0.7); }
+
+.input-group {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-width: 0;
+}
+
+.input-group .field {
+    padding-right: 96px;
+}
+
+.field-btn {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    bottom: 4px;
+    border: 1px solid var(--glass-border);
+    background: var(--panel);
+    color: var(--text);
+    padding: 0 14px;
+    border-radius: calc(var(--radius) - 2px);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.field-btn:hover { border-color: rgba(255, 255, 255, 0.25); }
+.field-btn:disabled { opacity: 0.5; cursor: default; }
+
+.field-btn-primary {
+    border: none;
+    background: var(--grad);
+    color: #fff;
+}
 
 .checkbox {
     display: inline-flex;

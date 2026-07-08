@@ -145,21 +145,23 @@ function App() {
     <main className="app" onContextMenu={openWindowMenu}>
       <div className="search-form">
         <div className="field-row">
-          <input
-            className="field"
-            type="text"
-            value={words}
-            onChange={(e) => setWords(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && runSearch()}
-            placeholder="Words to find (space separated)"
-          />
-          {searching ? (
-            <button className="btn" onClick={cancelSearch}>Cancel</button>
-          ) : (
-            <button className="btn btn-primary" onClick={runSearch} disabled={!directory || !words.trim()}>
-              Search
-            </button>
-          )}
+          <div className="input-group">
+            <input
+              className="field"
+              type="text"
+              value={words}
+              onChange={(e) => setWords(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && runSearch()}
+              placeholder="Words to find (space separated)"
+            />
+            {searching ? (
+              <button className="field-btn" onClick={cancelSearch}>Cancel</button>
+            ) : (
+              <button className="field-btn field-btn-primary" onClick={runSearch} disabled={!directory || !words.trim()}>
+                Search
+              </button>
+            )}
+          </div>
         </div>
 
         <button
@@ -175,14 +177,16 @@ function App() {
         {settingsOpen && (
           <div className="settings-panel">
             <div className="field-row">
-              <input
-                className="field"
-                type="text"
-                value={directory}
-                placeholder="Directory to search"
-                readOnly
-              />
-              <button className="btn" onClick={pickDirectory}>Browse…</button>
+              <div className="input-group">
+                <input
+                  className="field"
+                  type="text"
+                  value={directory}
+                  placeholder="Directory to search"
+                  readOnly
+                />
+                <button className="field-btn" onClick={pickDirectory}>Browse…</button>
+              </div>
             </div>
             <div className="field-row">
               <input
