@@ -52,8 +52,9 @@ func main() {
 	})
 
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title: "kue",
-		Width: 1000,
+		Title:       "kue",
+		Width:       1000,
+		AlwaysOnTop: true,
 		// Starts small enough to show just the search box; the frontend grows
 		// the window (see App.tsx's windowExpanded effect) once the Settings
 		// panel is opened or a search is in progress/has results.
