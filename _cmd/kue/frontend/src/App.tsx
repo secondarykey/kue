@@ -10,7 +10,7 @@ import type { ProgressEvent as SearchProgress } from '../bindings/kue-desktop/se
 // initial Height) and grows once there's something else to show: the
 // Settings panel, or search progress/results.
 const WINDOW_WIDTH = 1000
-const COMPACT_WINDOW_HEIGHT = 140
+const COMPACT_WINDOW_HEIGHT = 100
 const EXPANDED_WINDOW_HEIGHT = 760
 
 function App() {

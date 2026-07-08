@@ -57,7 +57,7 @@ func main() {
 		// Starts small enough to show just the search box; the frontend grows
 		// the window (see App.tsx's windowExpanded effect) once the Settings
 		// panel is opened or a search is in progress/has results.
-		Height:                     140,
+		Height:                     100,
 		Frameless:                  true,
 		DefaultContextMenuDisabled: true,
 		// The default (browser-native) context menu is disabled above, which
