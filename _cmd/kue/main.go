@@ -54,7 +54,7 @@ func main() {
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:                      "kue",
 		Width:                      1000,
-		Height:                     700,
+		Height:                     760,
 		Frameless:                  true,
 		DefaultContextMenuDisabled: true,
 		Mac: application.MacWindow{

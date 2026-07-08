@@ -62,8 +62,8 @@ body {
     border: 1px solid var(--glass-border);
     border-radius: var(--radius);
     color: var(--text);
-    font-size: 14px;
-    padding: 8px 10px;
+    font-size: 28px;
+    padding: 14px 16px;
     outline: none;
     -webkit-user-select: text;
     user-select: text;
@@ -78,24 +78,24 @@ body {
 }
 
 .input-group .field {
-    padding-right: 96px;
+    padding-right: 140px;
 }
 
 .input-group--icon .field {
-    padding-right: 44px;
+    padding-right: 64px;
 }
 
 .field-btn {
     position: absolute;
-    top: 4px;
-    right: 4px;
-    bottom: 4px;
+    top: 6px;
+    right: 6px;
+    bottom: 6px;
     border: 1px solid var(--glass-border);
     background: var(--panel);
     color: var(--text);
-    padding: 0 14px;
+    padding: 0 20px;
     border-radius: calc(var(--radius) - 2px);
-    font-size: 13px;
+    font-size: 18px;
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
@@ -110,12 +110,12 @@ body {
 }
 
 .field-btn-icon {
-    width: 32px;
+    width: 52px;
     padding: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 16px;
+    font-size: 26px;
 }
 
 .checkbox {
@@ -163,9 +163,9 @@ body {
     border: 1px solid var(--glass-border);
     background: var(--panel);
     color: var(--muted);
-    padding: 8px;
+    padding: 16px;
     border-radius: var(--radius);
-    font-size: 16px;
+    font-size: 26px;
     cursor: pointer;
 }
 .icon-btn:hover { color: var(--text); border-color: rgba(255, 255, 255, 0.25); }
