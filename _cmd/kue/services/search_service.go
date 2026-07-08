@@ -131,36 +131,48 @@ func (s *SearchService) stream(ctx context.Context, rec *kue.Receiver) {
 
 	app := application.Get()
 
-	ended := false
-	for {
+	// Drain until both ResultCh and ErrCh have closed (a drained channel is
+	// set to nil, which disables its case): kue closes them together after
+	// all sends, but ResultCh is buffered, so stopping as soon as either one
+	// reads closed could drop results still sitting in the other.
+	resultCh, errCh, progressCh := rec.ResultCh, rec.ErrCh, rec.ProgressCh
+	for resultCh != nil || errCh != nil {
 		select {
-		case r, ok := <-rec.ResultCh:
+		case r, ok := <-resultCh:
 			if !ok {
-				ended = true
-				break
+				resultCh = nil
+				continue
 			}
 			app.Event.Emit(EventSearchResult, r)
-		case e, ok := <-rec.ErrCh:
+		case e, ok := <-errCh:
 			if !ok {
-				ended = true
-				break
+				errCh = nil
+				continue
 			}
 			slog.Warn("kue search: skipped a file", "error", e)
-		case p, ok := <-rec.ProgressCh:
+		case p, ok := <-progressCh:
 			if !ok {
-				break
+				progressCh = nil
+				continue
 			}
-			app.Event.Emit(EventSearchProgress, ProgressEvent{
-				FilesScanned: int(p.Path.Load()),
-				FilesMatched: int(p.FindPath.Load()),
-				FilesDone:    int(p.Done.Load()),
-				Complete:     p.SearchDone(),
-			})
-		}
-		if ended {
-			break
+			app.Event.Emit(EventSearchProgress, progressEvent(p))
 		}
 	}
 
+	// kue only sends progress on its 800ms tick, never a final snapshot, so
+	// a search finishing before the first tick would otherwise leave the
+	// frontend with no progress event at all (a 0 file-count denominator) —
+	// and a longer one with counts up to 800ms stale. Receiver.Progress's
+	// atomic counters are final once the channels have closed.
+	app.Event.Emit(EventSearchProgress, progressEvent(rec.Progress))
 	app.Event.Emit(EventSearchDone, DoneEvent{Cancelled: ctx.Err() != nil})
+}
+
+func progressEvent(p *kue.Progress) ProgressEvent {
+	return ProgressEvent{
+		FilesScanned: int(p.Path.Load()),
+		FilesMatched: int(p.FindPath.Load()),
+		FilesDone:    int(p.Done.Load()),
+		Complete:     p.SearchDone(),
+	}
 }
