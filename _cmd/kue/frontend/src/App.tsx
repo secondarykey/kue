@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Dialogs, Events } from '@wailsio/runtime'
+import type { MouseEvent } from 'react'
+import { Dialogs, Events, Window as WailsWindow } from '@wailsio/runtime'
 import { SearchService } from '../bindings/kue-desktop/services'
 import type { Result } from '../bindings/kue/models'
 import type { ProgressEvent as SearchProgress } from '../bindings/kue-desktop/services/models'
@@ -22,6 +23,10 @@ function App() {
   // Settings (Directory, Recursive, Exclude, case sensitivity, file-name-only)
   // are hidden by default so the common case stays a one-line search box.
   const [settingsOpen, setSettingsOpen] = useState(false)
+  // The window is frameless (see main.go), so there's no native title bar to
+  // minimise/close from; right-clicking anywhere brings up a small menu that
+  // does it instead.
+  const [windowMenu, setWindowMenu] = useState<{ x: number; y: number } | null>(null)
 
   // Results/progress arrive as events, not as the Search() return value (a
   // search over a big tree can find far more than fits comfortably in one
@@ -61,6 +66,27 @@ function App() {
       }
     }).catch(console.error)
   }, [])
+
+  useEffect(() => {
+    if (!windowMenu) {
+      return
+    }
+    const close = () => setWindowMenu(null)
+    const closeOnEscape = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    window.addEventListener('click', close)
+    window.addEventListener('resize', close)
+    window.addEventListener('keydown', closeOnEscape)
+    return () => {
+      window.removeEventListener('click', close)
+      window.removeEventListener('resize', close)
+      window.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [windowMenu])
+
+  const openWindowMenu = (e: MouseEvent) => {
+    e.preventDefault()
+    setWindowMenu({ x: e.clientX, y: e.clientY })
+  }
 
   const pickDirectory = async () => {
     const dir = await Dialogs.OpenFile({
@@ -116,7 +142,7 @@ function App() {
   const totalMatches = results.reduce((sum, r) => sum + (r.lines?.length ?? 0), 0)
 
   return (
-    <main className="app">
+    <main className="app" onContextMenu={openWindowMenu}>
       <div className="search-form">
         <div className="field-row">
           <input
@@ -230,6 +256,21 @@ function App() {
               </div>
             )
           })}
+        </div>
+      )}
+
+      {windowMenu && (
+        <div
+          className="window-menu"
+          style={{ left: windowMenu.x, top: windowMenu.y }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button className="window-menu-item" onClick={() => { setWindowMenu(null); WailsWindow.Minimise() }}>
+            Minimize
+          </button>
+          <button className="window-menu-item" onClick={() => { setWindowMenu(null); WailsWindow.Close() }}>
+            Close
+          </button>
         </div>
       )}
     </main>

@@ -31,7 +31,7 @@ body {
 
 #root { display: contents; }
 
-.field, .btn, .checkbox, .result {
+.field, .btn, .checkbox, .result, .window-menu {
     --wails-draggable: no-drag;
 }
 
@@ -131,6 +131,32 @@ body {
     border: 1px solid var(--glass-border);
     border-radius: var(--radius);
 }
+
+.window-menu {
+    position: fixed;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    min-width: 140px;
+    padding: 4px;
+    background: var(--panel);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.window-menu-item {
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    padding: 6px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+.window-menu-item:hover { background: rgba(255, 255, 255, 0.08); }
 
 .results {
     flex: 1;
