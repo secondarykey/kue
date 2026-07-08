@@ -192,6 +192,18 @@ function App() {
     SearchService.Cancel().catch(console.error)
   }
 
+  const clearWords = () => {
+    if (searching) {
+      cancelSearch()
+    }
+    setWords('')
+    setResults([])
+    setProgress(null)
+    setError('')
+    setExpanded(new Set())
+    wordsInputRef.current?.focus()
+  }
+
   const totalMatches = results.reduce((sum, r) => sum + (r.lines?.length ?? 0), 0)
 
   return (
@@ -208,21 +220,28 @@ function App() {
               onKeyDown={(e) => e.key === 'Enter' && runSearch()}
               placeholder="Words to find (space separated)"
             />
-            {searching ? (
-              <button className="field-btn field-btn-icon" onClick={cancelSearch} aria-label="Cancel" title="Cancel">
-                <FiX />
-              </button>
-            ) : (
-              <button
-                className="field-btn field-btn-icon"
-                onClick={runSearch}
-                disabled={!directory || !words.trim()}
-                aria-label="Search"
-                title="Search"
-              >
-                <FiSearch />
-              </button>
-            )}
+            <div className="field-btn-group">
+              {words && (
+                <button className="field-btn field-btn-icon-sm" onClick={clearWords} aria-label="Clear" title="Clear">
+                  <FiX />
+                </button>
+              )}
+              {searching ? (
+                <button className="field-btn field-btn-icon" onClick={cancelSearch} aria-label="Cancel" title="Cancel">
+                  <FiX />
+                </button>
+              ) : (
+                <button
+                  className="field-btn field-btn-icon"
+                  onClick={runSearch}
+                  disabled={!directory || !words.trim()}
+                  aria-label="Search"
+                  title="Search"
+                >
+                  <FiSearch />
+                </button>
+              )}
+            </div>
           </div>
           <button
             type="button"
@@ -247,7 +266,9 @@ function App() {
                   placeholder="Directory to search"
                   readOnly
                 />
-                <button className="field-btn" onClick={pickDirectory}>Browse…</button>
+                <div className="field-btn-group">
+                  <button className="field-btn" onClick={pickDirectory}>Browse…</button>
+                </div>
               </div>
             </div>
             <div className="field-row">

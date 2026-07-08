@@ -81,14 +81,18 @@ body {
 }
 
 .input-group--icon .field {
-    padding-right: 76px;
+    padding-right: 116px;
 }
 
-.field-btn {
+.field-btn-group {
     position: absolute;
     top: 0;
     right: 0;
     bottom: 0;
+    display: flex;
+}
+
+.field-btn {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -97,7 +101,6 @@ body {
     background: rgba(255, 255, 255, 0.05);
     color: var(--text);
     padding: 0 20px;
-    border-radius: 0 var(--radius) var(--radius) 0;
     font-size: 18px;
     font-weight: 600;
     cursor: pointer;
@@ -105,11 +108,19 @@ body {
 }
 .field-btn:hover { background: rgba(255, 255, 255, 0.09); }
 .field-btn:disabled { opacity: 0.5; cursor: default; }
+.field-btn:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
 
 .field-btn-icon {
     width: 64px;
     padding: 0;
     font-size: 26px;
+}
+
+.field-btn-icon-sm {
+    width: 48px;
+    padding: 0;
+    font-size: 20px;
+    color: var(--muted);
 }
 
 .checkbox {
