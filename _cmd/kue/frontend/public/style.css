@@ -30,7 +30,8 @@ body {
 
 #root { display: contents; }
 
-.field, .field-btn, .icon-btn, .checkbox, .result, .window-menu {
+.field, .field-btn, .icon-btn, .checkbox, .result, .window-menu,
+.settings-close-btn, .settings-list-item, .settings-new-btn {
     --wails-draggable: no-drag;
 }
 
@@ -139,20 +140,6 @@ body {
     cursor: pointer;
 }
 
-/* Directory/Exclude keep their original (smaller) size; only the main
-   search box was scaled up. */
-.settings-panel .field {
-    font-size: 14px;
-    padding: 8px 10px;
-}
-.settings-panel .input-group .field {
-    padding-right: 96px;
-}
-.settings-panel .field-btn {
-    padding: 0 14px;
-    font-size: 13px;
-}
-
 .error {
     color: #ff8a8a;
     font-size: 13px;
@@ -179,14 +166,23 @@ body {
     border-color: rgba(255, 255, 255, 0.25);
 }
 
-.settings-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
-    padding: 0.6rem;
-    background: var(--panel);
-    border: 1px solid var(--glass-border);
-    border-radius: var(--radius);
+.preset-select {
+    flex: 0 1 auto;
+    width: 160px;
+    max-width: 30vw;
+    font-size: 14px;
+    padding: 8px 10px;
+    cursor: pointer;
+}
+.preset-select:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.preset-hint {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
 }
 
 .window-menu {
@@ -320,4 +316,171 @@ body {
     overflow-x: auto;
     -webkit-user-select: text;
     user-select: text;
+}
+
+/* Settings window (see SettingsWindow.tsx) — a separate 640x480 Frameless
+   window opened via SettingsService.OpenWindow(). Reuses .field/.field-row/
+   .checkbox/.input-group's tone but at the compact size the old inline
+   settings panel used, since the default .field is sized for the main
+   window's large search box. */
+.settings-window {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+}
+
+.settings-titlebar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.7rem 0.9rem;
+    border-bottom: 1px solid var(--glass-border);
+}
+
+.settings-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--muted);
+    text-transform: uppercase;
+}
+
+.settings-close-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+}
+.settings-close-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text);
+}
+
+.settings-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    gap: 0;
+}
+
+.settings-list {
+    flex: 0 0 180px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.9rem 0.7rem;
+    border-right: 1px solid var(--glass-border);
+    overflow-y: auto;
+}
+
+.settings-new-btn {
+    border: 1px dashed var(--glass-border);
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 13px;
+    padding: 8px;
+    cursor: pointer;
+}
+.settings-new-btn:hover {
+    color: var(--text);
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+.settings-list-items {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.settings-list-item {
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    padding: 7px 8px;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.settings-list-item:hover {
+    background: rgba(255, 255, 255, 0.06);
+}
+.settings-list-item.is-selected {
+    background: var(--panel);
+    color: var(--text);
+    font-weight: 700;
+}
+
+.settings-empty-hint {
+    margin: 0.4rem 0 0;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.settings-form {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    padding: 0.9rem 1rem;
+    overflow-y: auto;
+}
+
+.settings-label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.settings-form .field {
+    font-size: 14px;
+    padding: 8px 10px;
+}
+.settings-form .input-group .field {
+    padding-right: 96px;
+}
+.settings-form .field-btn {
+    padding: 0 14px;
+    font-size: 13px;
+}
+
+.settings-actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.3rem;
+}
+
+.settings-save-btn {
+    border-radius: var(--radius);
+    border: 1px solid var(--glass-border);
+    padding: 8px 18px;
+}
+.settings-save-btn:hover {
+    background: rgba(255, 255, 255, 0.09);
+}
+
+.settings-delete-btn {
+    border-radius: var(--radius);
+    border: 1px solid rgba(255, 77, 77, 0.4);
+    padding: 8px 18px;
+    color: #ff8a8a;
+}
+.settings-delete-btn:hover {
+    background: rgba(255, 77, 77, 0.12);
 }
