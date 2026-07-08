@@ -86,23 +86,24 @@ body {
 
 .field-btn {
     position: absolute;
-    top: 6px;
-    right: 6px;
-    bottom: 6px;
+    top: 0;
+    right: 0;
+    bottom: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 1px solid var(--glass-border);
-    background: var(--panel);
+    border: none;
+    border-left: 1px solid var(--glass-border);
+    background: rgba(255, 255, 255, 0.05);
     color: var(--text);
     padding: 0 20px;
-    border-radius: calc(var(--radius) - 2px);
+    border-radius: 0 var(--radius) var(--radius) 0;
     font-size: 18px;
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
 }
-.field-btn:hover { border-color: rgba(255, 255, 255, 0.25); }
+.field-btn:hover { background: rgba(255, 255, 255, 0.09); }
 .field-btn:disabled { opacity: 0.5; cursor: default; }
 
 .field-btn-icon {
@@ -131,9 +132,6 @@ body {
     padding-right: 96px;
 }
 .settings-panel .field-btn {
-    top: 4px;
-    right: 4px;
-    bottom: 4px;
     padding: 0 14px;
     font-size: 13px;
 }

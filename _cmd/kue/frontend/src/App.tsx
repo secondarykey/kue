@@ -291,6 +291,9 @@ function App() {
           style={{ left: windowMenu.x, top: windowMenu.y }}
           onClick={(e) => e.stopPropagation()}
         >
+          <button className="window-menu-item" onClick={() => { setWindowMenu(null); WailsWindow.OpenDevTools() }}>
+            Open DevTools
+          </button>
           <button className="window-menu-item" onClick={() => { setWindowMenu(null); WailsWindow.Minimise() }}>
             Minimize
           </button>
