@@ -81,6 +81,10 @@ body {
     padding-right: 96px;
 }
 
+.input-group--icon .field {
+    padding-right: 44px;
+}
+
 .field-btn {
     position: absolute;
     top: 4px;
@@ -103,6 +107,15 @@ body {
     border: none;
     background: var(--grad);
     color: #fff;
+}
+
+.field-btn-icon {
+    width: 32px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
 }
 
 .checkbox {

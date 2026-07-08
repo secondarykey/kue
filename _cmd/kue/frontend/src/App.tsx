@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import { Dialogs, Events, Window as WailsWindow } from '@wailsio/runtime'
+import { FiSearch, FiX } from 'react-icons/fi'
 import { SearchService } from '../bindings/kue-desktop/services'
 import type { Result } from '../bindings/kue/models'
 import type { ProgressEvent as SearchProgress } from '../bindings/kue-desktop/services/models'
@@ -145,7 +146,7 @@ function App() {
     <main className="app" onContextMenu={openWindowMenu}>
       <div className="search-form">
         <div className="field-row">
-          <div className="input-group">
+          <div className="input-group input-group--icon">
             <input
               className="field"
               type="text"
@@ -155,10 +156,18 @@ function App() {
               placeholder="Words to find (space separated)"
             />
             {searching ? (
-              <button className="field-btn" onClick={cancelSearch}>Cancel</button>
+              <button className="field-btn field-btn-icon" onClick={cancelSearch} aria-label="Cancel" title="Cancel">
+                <FiX />
+              </button>
             ) : (
-              <button className="field-btn field-btn-primary" onClick={runSearch} disabled={!directory || !words.trim()}>
-                Search
+              <button
+                className="field-btn field-btn-icon field-btn-primary"
+                onClick={runSearch}
+                disabled={!directory || !words.trim()}
+                aria-label="Search"
+                title="Search"
+              >
+                <FiSearch />
               </button>
             )}
           </div>
