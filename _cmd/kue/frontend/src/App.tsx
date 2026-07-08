@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import { Dialogs, Events, Window as WailsWindow } from '@wailsio/runtime'
-import { FiSearch, FiX } from 'react-icons/fi'
+import { FiSearch, FiSettings, FiX } from 'react-icons/fi'
 import { SearchService } from '../bindings/kue-desktop/services'
 import type { Result } from '../bindings/kue/models'
 import type { ProgressEvent as SearchProgress } from '../bindings/kue-desktop/services/models'
@@ -171,17 +171,17 @@ function App() {
               </button>
             )}
           </div>
+          <button
+            type="button"
+            className={`icon-btn${settingsOpen ? ' is-active' : ''}`}
+            onClick={() => setSettingsOpen((o) => !o)}
+            aria-expanded={settingsOpen}
+            aria-label="Settings"
+            title="Settings"
+          >
+            <FiSettings />
+          </button>
         </div>
-
-        <button
-          type="button"
-          className="settings-toggle"
-          onClick={() => setSettingsOpen((o) => !o)}
-          aria-expanded={settingsOpen}
-        >
-          <span className="result-caret">{settingsOpen ? '▾' : '▸'}</span>
-          Settings
-        </button>
 
         {settingsOpen && (
           <div className="settings-panel">

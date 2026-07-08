@@ -31,7 +31,7 @@ body {
 
 #root { display: contents; }
 
-.field, .btn, .field-btn, .checkbox, .result, .window-menu {
+.field, .btn, .field-btn, .icon-btn, .checkbox, .result, .window-menu {
     --wails-draggable: no-drag;
 }
 
@@ -155,20 +155,25 @@ body {
     margin: 0;
 }
 
-.settings-toggle {
-    align-self: flex-start;
-    display: inline-flex;
+.icon-btn {
+    flex: 0 0 auto;
+    display: flex;
     align-items: center;
-    gap: 4px;
-    border: none;
-    background: transparent;
+    justify-content: center;
+    border: 1px solid var(--glass-border);
+    background: var(--panel);
     color: var(--muted);
-    font: inherit;
-    font-size: 12.5px;
-    padding: 2px 4px;
+    padding: 8px;
+    border-radius: var(--radius);
+    font-size: 16px;
     cursor: pointer;
 }
-.settings-toggle:hover { color: var(--text); }
+.icon-btn:hover { color: var(--text); border-color: rgba(255, 255, 255, 0.25); }
+.icon-btn.is-active {
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.25);
+}
 
 .settings-panel {
     display: flex;
