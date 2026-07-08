@@ -121,6 +121,12 @@ body {
     padding: 0;
     font-size: 20px;
     color: var(--muted);
+    border: none;
+    background: inherit;
+}
+.field-btn-icon-sm:hover {
+    background: inherit;
+    color: var(--text);
 }
 
 .checkbox {
