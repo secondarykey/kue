@@ -6,6 +6,13 @@ import { SearchService } from '../bindings/kue-desktop/services'
 import type { Result } from '../bindings/kue/models'
 import type { ProgressEvent as SearchProgress } from '../bindings/kue-desktop/services/models'
 
+// The window starts small enough to show just the search box (see main.go's
+// initial Height) and grows once there's something else to show: the
+// Settings panel, or search progress/results.
+const WINDOW_WIDTH = 1000
+const COMPACT_WINDOW_HEIGHT = 140
+const EXPANDED_WINDOW_HEIGHT = 760
+
 function App() {
   const [directory, setDirectory] = useState('')
   const [words, setWords] = useState('')
@@ -67,6 +74,12 @@ function App() {
       }
     }).catch(console.error)
   }, [])
+
+  const windowExpanded = settingsOpen || searching || results.length > 0
+
+  useEffect(() => {
+    WailsWindow.SetSize(WINDOW_WIDTH, windowExpanded ? EXPANDED_WINDOW_HEIGHT : COMPACT_WINDOW_HEIGHT).catch(console.error)
+  }, [windowExpanded])
 
   useEffect(() => {
     if (!windowMenu) {
