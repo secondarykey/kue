@@ -7,11 +7,13 @@ import type { Result } from '../bindings/kue/models'
 import type { ProgressEvent as SearchProgress } from '../bindings/kue-desktop/services/models'
 
 // The window starts small enough to show just the search box (see main.go's
-// initial Height) and grows once there's something else to show: the
-// Settings panel, or search progress/results.
+// initial Height), grows a bit to fit the Settings panel, and grows further
+// once a search is running or has results.
 const WINDOW_WIDTH = 1000
 const COMPACT_WINDOW_HEIGHT = 100
+const SETTINGS_WINDOW_HEIGHT = 240
 const EXPANDED_WINDOW_HEIGHT = 760
+const RESIZE_ANIMATION_MS = 220
 
 function App() {
   const [directory, setDirectory] = useState('')
@@ -81,11 +83,42 @@ function App() {
     }).catch(console.error)
   }, [])
 
-  const windowExpanded = settingsOpen || searching || results.length > 0
+  const hasSearchActivity = searching || results.length > 0
+  const targetWindowHeight = hasSearchActivity
+    ? EXPANDED_WINDOW_HEIGHT
+    : settingsOpen
+      ? SETTINGS_WINDOW_HEIGHT
+      : COMPACT_WINDOW_HEIGHT
+
+  // Wails resizes the native window instantly, so the height change is
+  // animated here in JS (repeated SetSize calls eased over ~220ms) to give
+  // the window a smooth grow/shrink instead of a hard jump.
+  const currentWindowHeightRef = useRef(COMPACT_WINDOW_HEIGHT)
+  const resizeTokenRef = useRef(0)
 
   useEffect(() => {
-    WailsWindow.SetSize(WINDOW_WIDTH, windowExpanded ? EXPANDED_WINDOW_HEIGHT : COMPACT_WINDOW_HEIGHT).catch(console.error)
-  }, [windowExpanded])
+    const token = ++resizeTokenRef.current
+    const start = currentWindowHeightRef.current
+    const target = targetWindowHeight
+    if (start === target) {
+      return
+    }
+    const startTime = performance.now()
+    const step = (now: number) => {
+      if (resizeTokenRef.current !== token) {
+        return
+      }
+      const t = Math.min((now - startTime) / RESIZE_ANIMATION_MS, 1)
+      const eased = 1 - Math.pow(1 - t, 3)
+      const height = Math.round(start + (target - start) * eased)
+      currentWindowHeightRef.current = height
+      WailsWindow.SetSize(WINDOW_WIDTH, height).catch(console.error)
+      if (t < 1) {
+        requestAnimationFrame(step)
+      }
+    }
+    requestAnimationFrame(step)
+  }, [targetWindowHeight])
 
   useEffect(() => {
     if (!windowMenu) {
