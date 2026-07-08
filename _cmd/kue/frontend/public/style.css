@@ -7,7 +7,6 @@
     --accent-2: #ff2d72;
     --glass-border: rgba(255, 255, 255, 0.12);
     --radius: 8px;
-    --grad: linear-gradient(135deg, #ff5a4d 0%, #ff2d72 100%);
 
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,
         sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
@@ -31,7 +30,7 @@ body {
 
 #root { display: contents; }
 
-.field, .btn, .field-btn, .icon-btn, .checkbox, .result, .window-menu {
+.field, .field-btn, .icon-btn, .checkbox, .result, .window-menu {
     --wails-draggable: no-drag;
 }
 
@@ -103,12 +102,6 @@ body {
 .field-btn:hover { border-color: rgba(255, 255, 255, 0.25); }
 .field-btn:disabled { opacity: 0.5; cursor: default; }
 
-.field-btn-primary {
-    border: none;
-    background: var(--grad);
-    color: #fff;
-}
-
 .field-btn-icon {
     width: 52px;
     padding: 0;
@@ -127,27 +120,6 @@ body {
     white-space: nowrap;
     cursor: pointer;
 }
-
-.btn {
-    flex: 0 0 auto;
-    border: 1px solid var(--glass-border);
-    background: var(--panel);
-    color: var(--text);
-    padding: 8px 14px;
-    border-radius: var(--radius);
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    white-space: nowrap;
-}
-.btn:hover { border-color: rgba(255, 255, 255, 0.25); }
-
-.btn-primary {
-    border: none;
-    background: var(--grad);
-    color: #fff;
-}
-.btn:disabled { opacity: 0.5; cursor: default; }
 
 .error {
     color: #ff8a8a;

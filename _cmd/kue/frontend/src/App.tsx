@@ -174,7 +174,7 @@ function App() {
               </button>
             ) : (
               <button
-                className="field-btn field-btn-icon field-btn-primary"
+                className="field-btn field-btn-icon"
                 onClick={runSearch}
                 disabled={!directory || !words.trim()}
                 aria-label="Search"
