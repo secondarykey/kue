@@ -41,6 +41,12 @@ function App() {
   // RPC response), so subscribe once for the lifetime of the app.
   const searchingRef = useRef(searching)
   searchingRef.current = searching
+  const wordsInputRef = useRef<HTMLInputElement>(null)
+
+  // Focus the search box on startup so the user can start typing immediately.
+  useEffect(() => {
+    wordsInputRef.current?.focus()
+  }, [])
 
   useEffect(() => {
     const offResult = Events.On('search:result', (ev) => {
@@ -161,6 +167,7 @@ function App() {
         <div className="field-row">
           <div className="input-group input-group--icon">
             <input
+              ref={wordsInputRef}
               className="field"
               type="text"
               value={words}
