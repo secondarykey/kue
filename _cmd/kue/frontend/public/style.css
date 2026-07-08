@@ -107,7 +107,7 @@ body {
     margin: 0;
 }
 
-.advanced-toggle {
+.settings-toggle {
     align-self: flex-start;
     display: inline-flex;
     align-items: center;
@@ -120,9 +120,9 @@ body {
     padding: 2px 4px;
     cursor: pointer;
 }
-.advanced-toggle:hover { color: var(--text); }
+.settings-toggle:hover { color: var(--text); }
 
-.advanced-panel {
+.settings-panel {
     display: flex;
     flex-direction: column;
     gap: 0.6rem;

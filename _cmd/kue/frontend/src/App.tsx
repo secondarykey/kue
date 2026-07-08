@@ -19,9 +19,9 @@ function App() {
   // than can be rendered as DOM nodes without the UI hanging, so lines are
   // only rendered for files the user has expanded.
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
-  // Advanced settings (Exclude, case sensitivity, file-name-only) are
-  // hidden by default so the common case stays a simple form.
-  const [advancedOpen, setAdvancedOpen] = useState(false)
+  // Settings (Directory, Recursive, Exclude, case sensitivity, file-name-only)
+  // are hidden by default so the common case stays a one-line search box.
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   // Results/progress arrive as events, not as the Search() return value (a
   // search over a big tree can find far more than fits comfortably in one
@@ -127,14 +127,6 @@ function App() {
             onKeyDown={(e) => e.key === 'Enter' && runSearch()}
             placeholder="Words to find (space separated)"
           />
-          <label className="checkbox">
-            <input
-              type="checkbox"
-              checked={recursive}
-              onChange={(e) => setRecursive(e.target.checked)}
-            />
-            Recursive
-          </label>
           {searching ? (
             <button className="btn" onClick={cancelSearch}>Cancel</button>
           ) : (
@@ -144,29 +136,28 @@ function App() {
           )}
         </div>
 
-        <div className="field-row">
-          <input
-            className="field"
-            type="text"
-            value={directory}
-            placeholder="Directory to search"
-            readOnly
-          />
-          <button className="btn" onClick={pickDirectory}>Browse…</button>
-        </div>
-
         <button
           type="button"
-          className="advanced-toggle"
-          onClick={() => setAdvancedOpen((o) => !o)}
-          aria-expanded={advancedOpen}
+          className="settings-toggle"
+          onClick={() => setSettingsOpen((o) => !o)}
+          aria-expanded={settingsOpen}
         >
-          <span className="result-caret">{advancedOpen ? '▾' : '▸'}</span>
-          Advanced
+          <span className="result-caret">{settingsOpen ? '▾' : '▸'}</span>
+          Settings
         </button>
 
-        {advancedOpen && (
-          <div className="advanced-panel">
+        {settingsOpen && (
+          <div className="settings-panel">
+            <div className="field-row">
+              <input
+                className="field"
+                type="text"
+                value={directory}
+                placeholder="Directory to search"
+                readOnly
+              />
+              <button className="btn" onClick={pickDirectory}>Browse…</button>
+            </div>
             <div className="field-row">
               <input
                 className="field"
@@ -178,6 +169,14 @@ function App() {
               />
             </div>
             <div className="field-row">
+              <label className="checkbox">
+                <input
+                  type="checkbox"
+                  checked={recursive}
+                  onChange={(e) => setRecursive(e.target.checked)}
+                />
+                Recursive
+              </label>
               <label className="checkbox">
                 <input
                   type="checkbox"
