@@ -210,6 +210,17 @@ function SettingsWindow() {
     if (originalName === null) {
       return
     }
+    const answer = await Dialogs.Question({
+      Title: 'Delete Preset',
+      Message: `"${originalName}" を削除しますか？`,
+      Buttons: [
+        { Label: 'Delete', IsDefault: true },
+        { Label: 'Cancel', IsCancel: true },
+      ],
+    })
+    if (answer !== 'Delete') {
+      return
+    }
     setFormError('')
     try {
       await SettingsService.DeletePreset(originalName)
