@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import { Events, Window as WailsWindow } from '@wailsio/runtime'
-import { FiSearch, FiSettings, FiStopCircle, FiX } from 'react-icons/fi'
+import { FiSearch, FiSettings, FiSquare, FiX } from 'react-icons/fi'
 import { SearchService, SettingsService } from '../bindings/kue-desktop/services'
 import type { Result } from '../bindings/kue/models'
 import type { ProgressEvent as SearchProgress } from '../bindings/kue-desktop/services/models'
@@ -255,7 +255,9 @@ function MainWindow() {
               )}
               {searching ? (
                 <button className="field-btn field-btn-icon" onClick={cancelSearch} aria-label="Cancel" title="Cancel">
-                  <FiStopCircle />
+                  {/* fill: Feather icons are outline-only; a solid square
+                      reads as "stop" much more strongly than an outlined one */}
+                  <FiSquare fill="currentColor" />
                 </button>
               ) : (
                 <button
