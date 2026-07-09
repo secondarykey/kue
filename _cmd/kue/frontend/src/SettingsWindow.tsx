@@ -294,6 +294,32 @@ function SettingsWindow() {
               </div>
             )}
             <button type="button" className="field-btn settings-add-btn" onClick={addDirectory}>Add directory…</button>
+            <div className="field-row">
+              <label className="checkbox">
+                <input
+                  type="checkbox"
+                  checked={form.recursive}
+                  onChange={(e) => setForm((f) => ({ ...f, recursive: e.target.checked }))}
+                />
+                Recursive
+              </label>
+              <label className="checkbox">
+                <input
+                  type="checkbox"
+                  checked={form.ignoreCase}
+                  onChange={(e) => setForm((f) => ({ ...f, ignoreCase: e.target.checked }))}
+                />
+                Ignore case
+              </label>
+              <label className="checkbox">
+                <input
+                  type="checkbox"
+                  checked={form.fileNameOnly}
+                  onChange={(e) => setForm((f) => ({ ...f, fileNameOnly: e.target.checked }))}
+                />
+                Search file names only
+              </label>
+            </div>
           </div>
 
           <div className="settings-section">
@@ -314,33 +340,6 @@ function SettingsWindow() {
               onChange={(next) => setForm((f) => ({ ...f, exclude: next }))}
               placeholder="e.g. node_modules, *.zip, pkg/mod"
             />
-          </div>
-
-          <div className="field-row">
-            <label className="checkbox">
-              <input
-                type="checkbox"
-                checked={form.recursive}
-                onChange={(e) => setForm((f) => ({ ...f, recursive: e.target.checked }))}
-              />
-              Recursive
-            </label>
-            <label className="checkbox">
-              <input
-                type="checkbox"
-                checked={form.ignoreCase}
-                onChange={(e) => setForm((f) => ({ ...f, ignoreCase: e.target.checked }))}
-              />
-              Ignore case
-            </label>
-            <label className="checkbox">
-              <input
-                type="checkbox"
-                checked={form.fileNameOnly}
-                onChange={(e) => setForm((f) => ({ ...f, fileNameOnly: e.target.checked }))}
-              />
-              Search file names only
-            </label>
           </div>
 
           <div className="settings-section">
