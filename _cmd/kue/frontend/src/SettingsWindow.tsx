@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { KeyboardEvent } from 'react'
 import { Dialogs, Events, Window as WailsWindow } from '@wailsio/runtime'
 import { FiX } from 'react-icons/fi'
 import { SettingsService } from '../bindings/kue-desktop/services'
@@ -7,15 +8,97 @@ import type { Preset } from '../bindings/kue-desktop/internal/settings/models'
 function emptyPreset(): Preset {
   return {
     name: '',
-    directory: '',
-    exclude: '',
+    directories: [],
+    include: [],
+    exclude: [],
     recursive: true,
     ignoreCase: false,
     fileNameOnly: false,
+    and: false,
+    scopeFile: false,
+    firstMatchOnly: false,
+    binary: false,
+    lineSize: 0,
+    tooLargeText: '',
+    memorySize: 0,
+    threadSize: 0,
   }
 }
 
-// SettingsWindow is the content of the separate 640x480 window opened by
+// A small reusable "list of strings" editor: shows the currently registered
+// entries as removable rows, plus a text input + Add button (also
+// triggerable via Enter) to append a new one. Used for both Include and
+// Exclude glob-pattern lists.
+function ListEditor({
+  values,
+  onChange,
+  placeholder,
+}: {
+  values: string[]
+  onChange: (next: string[]) => void
+  placeholder: string
+}) {
+  const [draft, setDraft] = useState('')
+
+  const add = () => {
+    const v = draft.trim()
+    if (!v || values.includes(v)) {
+      setDraft('')
+      return
+    }
+    onChange([...values, v])
+    setDraft('')
+  }
+
+  const remove = (v: string) => {
+    onChange(values.filter((x) => x !== v))
+  }
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      add()
+    }
+  }
+
+  return (
+    <div className="list-editor">
+      {values.length > 0 && (
+        <div className="list-editor-rows">
+          {values.map((v) => (
+            <div className="list-editor-row" key={v}>
+              <span className="list-editor-value">{v}</span>
+              <button
+                type="button"
+                className="list-editor-remove"
+                onClick={() => remove(v)}
+                aria-label={`Remove ${v}`}
+                title="Remove"
+              >
+                <FiX />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="input-group">
+        <input
+          className="field"
+          type="text"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder={placeholder}
+        />
+        <div className="field-btn-group">
+          <button type="button" className="field-btn" onClick={add}>Add</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// SettingsWindow is the content of the separate 640x560 window opened by
 // SettingsService.OpenWindow() (see App.tsx's ?window=settings routing). It
 // lists saved presets and lets the user create, edit, rename, and delete
 // them.
@@ -33,7 +116,7 @@ function SettingsWindow() {
     setFormError('')
     if (p) {
       setOriginalName(p.name)
-      setForm({ ...p })
+      setForm({ ...p, directories: p.directories ?? [], include: p.include ?? [], exclude: p.exclude ?? [] })
     } else {
       setOriginalName(null)
       setForm(emptyPreset())
@@ -69,15 +152,38 @@ function SettingsWindow() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [presets])
 
-  const pickDirectory = async () => {
+  const addDirectory = async () => {
     const dir = await Dialogs.OpenFile({
       Title: 'Select a directory to search',
       CanChooseDirectories: true,
       CanChooseFiles: false,
     })
-    if (dir) {
-      setForm((f) => ({ ...f, directory: dir as string }))
+    if (dir && typeof dir === 'string') {
+      setForm((f) => {
+        const dirs = f.directories ?? []
+        if (dirs.includes(dir)) {
+          return f
+        }
+        return { ...f, directories: [...dirs, dir] }
+      })
     }
+  }
+
+  const removeDirectory = (dir: string) => {
+    setForm((f) => ({ ...f, directories: (f.directories ?? []).filter((d) => d !== dir) }))
+  }
+
+  // Number inputs map an empty field to 0 (kue's "use the default" value)
+  // and a 0 value back to an empty field; negative input is clamped to 0.
+  const parseNonNegativeInt = (raw: string): number => {
+    if (raw.trim() === '') {
+      return 0
+    }
+    const n = parseInt(raw, 10)
+    if (!Number.isFinite(n) || n < 0) {
+      return 0
+    }
+    return n
   }
 
   const handleSave = async () => {
@@ -86,8 +192,8 @@ function SettingsWindow() {
       setFormError('Name is required')
       return
     }
-    if (!form.directory) {
-      setFormError('Directory is required')
+    if (!form.directories?.length) {
+      setFormError('At least one directory is required')
       return
     }
     setFormError('')
@@ -156,32 +262,48 @@ function SettingsWindow() {
             />
           </label>
 
-          <label className="settings-label">
-            Directory
-            <div className="input-group">
-              <input
-                className="field"
-                type="text"
-                value={form.directory}
-                placeholder="Directory to search"
-                readOnly
-              />
-              <div className="field-btn-group">
-                <button type="button" className="field-btn" onClick={pickDirectory}>Browse…</button>
+          <div className="settings-section">
+            <span className="settings-section-title">Directories</span>
+            {(form.directories?.length ?? 0) > 0 && (
+              <div className="list-editor-rows">
+                {form.directories!.map((d) => (
+                  <div className="list-editor-row" key={d}>
+                    <span className="list-editor-value">{d}</span>
+                    <button
+                      type="button"
+                      className="list-editor-remove"
+                      onClick={() => removeDirectory(d)}
+                      aria-label={`Remove ${d}`}
+                      title="Remove"
+                    >
+                      <FiX />
+                    </button>
+                  </div>
+                ))}
               </div>
-            </div>
-          </label>
+            )}
+            <button type="button" className="field-btn settings-add-btn" onClick={addDirectory}>Add directory…</button>
+          </div>
 
-          <label className="settings-label">
-            Exclude
-            <input
-              className="field"
-              type="text"
-              value={form.exclude}
-              onChange={(e) => setForm((f) => ({ ...f, exclude: e.target.value }))}
-              placeholder="Exclude (space separated globs, e.g. node_modules .git *.zip pkg/mod)"
+          <div className="settings-section">
+            <span className="settings-section-title">Include</span>
+            <p className="settings-hint">Only matching files are searched</p>
+            <ListEditor
+              values={form.include ?? []}
+              onChange={(next) => setForm((f) => ({ ...f, include: next }))}
+              placeholder="e.g. *.go or src/*.ts"
             />
-          </label>
+          </div>
+
+          <div className="settings-section">
+            <span className="settings-section-title">Exclude</span>
+            <p className="settings-hint">Matching files and directories are skipped</p>
+            <ListEditor
+              values={form.exclude ?? []}
+              onChange={(next) => setForm((f) => ({ ...f, exclude: next }))}
+              placeholder="e.g. node_modules, *.zip, pkg/mod"
+            />
+          </div>
 
           <div className="field-row">
             <label className="checkbox">
@@ -209,6 +331,105 @@ function SettingsWindow() {
               Search file names only
             </label>
           </div>
+
+          <div className="settings-section">
+            <span className="settings-section-title">Match options</span>
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={form.and}
+                onChange={(e) => setForm((f) => ({ ...f, and: e.target.checked }))}
+              />
+              AND (all words must match)
+            </label>
+            <div className="settings-radio-group">
+              <label className={`checkbox${!form.and ? ' is-disabled' : ''}`}>
+                <input
+                  type="radio"
+                  name="scope"
+                  disabled={!form.and}
+                  checked={!form.scopeFile}
+                  onChange={() => setForm((f) => ({ ...f, scopeFile: false }))}
+                />
+                Same line
+              </label>
+              <label className={`checkbox${!form.and ? ' is-disabled' : ''}`}>
+                <input
+                  type="radio"
+                  name="scope"
+                  disabled={!form.and}
+                  checked={form.scopeFile}
+                  onChange={() => setForm((f) => ({ ...f, scopeFile: true }))}
+                />
+                Same file
+              </label>
+            </div>
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={form.firstMatchOnly}
+                onChange={(e) => setForm((f) => ({ ...f, firstMatchOnly: e.target.checked }))}
+              />
+              Stop at first matching line
+            </label>
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={form.binary}
+                onChange={(e) => setForm((f) => ({ ...f, binary: e.target.checked }))}
+              />
+              Search binary files
+            </label>
+          </div>
+
+          <details className="settings-advanced">
+            <summary>Advanced</summary>
+            <div className="settings-advanced-body">
+              <label className="settings-label">
+                Line size
+                <input
+                  className="field"
+                  type="number"
+                  min={0}
+                  value={form.lineSize > 0 ? form.lineSize : ''}
+                  onChange={(e) => setForm((f) => ({ ...f, lineSize: parseNonNegativeInt(e.target.value) }))}
+                  placeholder="256"
+                />
+              </label>
+              <label className="settings-label">
+                Too-large suffix
+                <input
+                  className="field"
+                  type="text"
+                  value={form.tooLargeText}
+                  onChange={(e) => setForm((f) => ({ ...f, tooLargeText: e.target.value }))}
+                  placeholder="...(TooLarge)"
+                />
+              </label>
+              <label className="settings-label">
+                Buffer size
+                <input
+                  className="field"
+                  type="number"
+                  min={0}
+                  value={form.memorySize > 0 ? form.memorySize : ''}
+                  onChange={(e) => setForm((f) => ({ ...f, memorySize: parseNonNegativeInt(e.target.value) }))}
+                  placeholder="65536"
+                />
+              </label>
+              <label className="settings-label">
+                Threads
+                <input
+                  className="field"
+                  type="number"
+                  min={0}
+                  value={form.threadSize > 0 ? form.threadSize : ''}
+                  onChange={(e) => setForm((f) => ({ ...f, threadSize: parseNonNegativeInt(e.target.value) }))}
+                  placeholder="auto"
+                />
+              </label>
+            </div>
+          </details>
 
           {formError && <p className="error">{formError}</p>}
 

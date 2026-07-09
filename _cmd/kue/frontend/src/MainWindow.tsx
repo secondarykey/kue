@@ -190,7 +190,7 @@ function MainWindow() {
   }
 
   const runSearch = async () => {
-    if (!selectedPreset || !selectedPreset.directory || !words.trim() || searching) {
+    if (!selectedPreset || !selectedPreset.directories?.length || !words.trim() || searching) {
       return
     }
     setResults([])
@@ -201,12 +201,21 @@ function MainWindow() {
     setSearching(true)
     try {
       await SearchService.Search({
-        Directory: selectedPreset.directory,
+        Directories: selectedPreset.directories ?? [],
         Words: words,
         Recursive: selectedPreset.recursive,
-        Exclude: selectedPreset.exclude,
+        Include: selectedPreset.include ?? [],
+        Exclude: selectedPreset.exclude ?? [],
         IgnoreCase: selectedPreset.ignoreCase,
         FileNameOnly: selectedPreset.fileNameOnly,
+        And: selectedPreset.and,
+        ScopeFile: selectedPreset.scopeFile,
+        FirstMatchOnly: selectedPreset.firstMatchOnly,
+        Binary: selectedPreset.binary,
+        LineSize: selectedPreset.lineSize,
+        TooLargeText: selectedPreset.tooLargeText,
+        MemorySize: selectedPreset.memorySize,
+        ThreadSize: selectedPreset.threadSize,
       })
     } catch (err) {
       setError(String(err))
@@ -263,7 +272,7 @@ function MainWindow() {
                 <button
                   className="field-btn field-btn-icon"
                   onClick={runSearch}
-                  disabled={!selectedPreset || !selectedPreset.directory || !words.trim()}
+                  disabled={!selectedPreset || !selectedPreset.directories?.length || !words.trim()}
                   aria-label="Search"
                   title="Search"
                 >

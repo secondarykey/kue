@@ -498,3 +498,123 @@ body {
 .settings-delete-btn:hover {
     background: rgba(255, 77, 77, 0.12);
 }
+
+/* Sections within the settings form (Directories, Include, Exclude, Match
+   options) — a small-caps heading like .settings-title plus a bit of
+   vertical rhythm so a long, scrollable form still reads as grouped. */
+.settings-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    padding-top: 0.2rem;
+    border-top: 1px solid var(--glass-border);
+}
+
+.settings-section-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    text-transform: uppercase;
+}
+
+.settings-hint {
+    margin: -0.2rem 0 0;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.settings-add-btn {
+    align-self: flex-start;
+    border-radius: var(--radius);
+}
+
+/* Reusable "list of strings" editor (directories, include/exclude globs):
+   a stack of removable rows plus an Add row (input + button). */
+.list-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.list-editor-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.list-editor-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--panel);
+    border: 1px solid var(--glass-border);
+    border-radius: 6px;
+    padding: 5px 6px 5px 10px;
+}
+
+.list-editor-value {
+    flex: 1;
+    min-width: 0;
+    font-size: 12.5px;
+    word-break: break-all;
+}
+
+.list-editor-remove {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    --wails-draggable: no-drag;
+}
+.list-editor-remove:hover {
+    background: rgba(255, 77, 77, 0.15);
+    color: #ff8a8a;
+}
+
+/* AND-scope radios (Same line / Same file), styled to match .checkbox. */
+.settings-radio-group {
+    display: flex;
+    gap: 0.9rem;
+    padding-left: 1.4rem;
+}
+.settings-radio-group .checkbox {
+    font-size: 12.5px;
+}
+.checkbox.is-disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+/* Advanced panel: collapsed by default via <details>/<summary>. */
+.settings-advanced {
+    padding-top: 0.2rem;
+    border-top: 1px solid var(--glass-border);
+}
+
+.settings-advanced summary {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    text-transform: uppercase;
+    cursor: pointer;
+    --wails-draggable: no-drag;
+}
+.settings-advanced summary:hover {
+    color: var(--text);
+}
+
+.settings-advanced-body {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem 0.8rem;
+    margin-top: 0.6rem;
+}
