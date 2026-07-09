@@ -217,6 +217,102 @@ func TestExcludeSearchPathPatternAnyDepth(t *testing.T) {
 	}
 }
 
+// Include filters which files get searched (kue.Include("*.go") only
+// searches .go files); it's the variadic counterpart of Pattern and must
+// produce the same results as the equivalent ";"-separated Pattern string.
+func TestIncludeSearch(t *testing.T) {
+
+	fsys := fstest.MapFS{
+		"main.go":   &fstest.MapFile{Data: []byte("needle\n")},
+		"readme.md": &fstest.MapFile{Data: []byte("needle\n")},
+	}
+
+	rec, err := kue.Search(
+		kue.FS("virtual", fsys),
+		kue.Words("needle"),
+		kue.Include("*.go"),
+	)
+	if err != nil {
+		t.Fatalf("kue.Search() error: %v", err)
+	}
+	defer rec.Close()
+
+	all, err := receiveResults(rec)
+	if err != nil {
+		t.Fatalf("receiveResults() error: %v", err)
+	}
+
+	existsTest(t, all, "main.go")
+	if _, ok := all["readme.md"]; ok {
+		t.Errorf("readme.md should have been filtered out by kue.Include(\"*.go\"), but was found")
+	}
+	if len(all) != 1 {
+		t.Errorf("expected 1 file, got %d: %v", len(all), all)
+	}
+
+	recP, err := kue.Search(
+		kue.FS("virtual", fsys),
+		kue.Words("needle"),
+		kue.Pattern("*.go"),
+	)
+	if err != nil {
+		t.Fatalf("kue.Search() error: %v", err)
+	}
+	defer recP.Close()
+
+	allP, err := receiveResults(recP)
+	if err != nil {
+		t.Fatalf("receiveResults() error: %v", err)
+	}
+
+	if len(allP) != len(all) {
+		t.Errorf("kue.Include and kue.Pattern produced different result counts: %d vs %d", len(all), len(allP))
+	}
+	for k := range all {
+		if _, ok := allP[k]; !ok {
+			t.Errorf("kue.Pattern(\"*.go\") missing result present under kue.Include(\"*.go\"): %s", k)
+		}
+	}
+}
+
+// An Include pattern containing "/" matches against the entry's
+// search-root-relative path at any depth, mirroring Exclude's any-depth
+// matching (TestExcludeSearchPathPatternAnyDepth): kue.Include("sub/*.txt")
+// matches both "sub/a.txt" and "deep/sub/b.txt", but not the unrelated
+// "other/a.txt".
+func TestIncludeSearchPathPatternAnyDepth(t *testing.T) {
+
+	fsys := fstest.MapFS{
+		"sub/a.txt":      &fstest.MapFile{Data: []byte("needle\n")},
+		"deep/sub/b.txt": &fstest.MapFile{Data: []byte("needle\n")},
+		"other/a.txt":    &fstest.MapFile{Data: []byte("needle\n")},
+	}
+
+	rec, err := kue.Search(
+		kue.FS("virtual", fsys),
+		kue.Words("needle"),
+		kue.Recursion(true),
+		kue.Include("sub/*.txt"),
+	)
+	if err != nil {
+		t.Fatalf("kue.Search() error: %v", err)
+	}
+	defer rec.Close()
+
+	all, err := receiveResults(rec)
+	if err != nil {
+		t.Fatalf("receiveResults() error: %v", err)
+	}
+
+	existsTest(t, all, "sub/a.txt", "deep/sub/b.txt")
+	if _, ok := all["other/a.txt"]; ok {
+		t.Errorf("other/a.txt should not have been matched by kue.Include(\"sub/*.txt\"), but was found")
+	}
+	if len(all) != 2 {
+		t.Errorf("expected 2 files, got %d: %v", len(all), all)
+	}
+}
+
 func TestTargetFileNameSearch(t *testing.T) {
 
 	rec, err := kue.Search(

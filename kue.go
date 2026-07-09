@@ -262,8 +262,8 @@ func Search(params ...Argument) (*Receiver, error) {
 	return rec, nil
 }
 
-// excludeMatchはExcludeパターンptnが、エントリのベース名nか探索ルートから
-// の相対パスtのいずれかにマッチするかを判定する。
+// globMatchはExclude/Includeパターンptnが、エントリのベース名nか探索ルート
+// からの相対パスtのいずれかにマッチするかを判定する。
 //
 //   - nに対する照合により、"node_modules"のような"/"を含まないパターンは
 //     深さに関わらずマッチする。
@@ -271,10 +271,11 @@ func Search(params ...Argument) (*Receiver, error) {
 //     切り詰めながら繰り返し試すことで、"pkg/mod"のような親子関係込みの
 //     パターンを"どの深さにあっても"マッチさせる(例:
 //     "PATH/pkg/mod"は"PATH/"を切り詰めた"pkg/mod"でマッチする)。
-//     これによりptnが"/"を含むかどうかに関わらず、Excludeは検索ルートの
-//     どこにあるエントリに対しても一貫して「名前(または相対パスの末尾)が
-//     一致すれば除外する」という直感的な挙動になる。
-func excludeMatch(ptn, n, t string) (bool, error) {
+//     これによりptnが"/"を含むかどうかに関わらず、Exclude/Includeは検索
+//     ルートのどこにあるエントリに対しても一貫して「名前(または相対パスの
+//     末尾)が一致すれば対象になる(除外またはヒット)」という直感的な挙動に
+//     なる。
+func globMatch(ptn, n, t string) (bool, error) {
 
 	if m, err := path.Match(ptn, n); err != nil || m {
 		return m, err
@@ -329,7 +330,7 @@ func sendPath(ctx context.Context, ch chan *pathSet, rd fs.FS, root string, p st
 
 		excluded := false
 		for _, ptn := range exPtns {
-			m, err := excludeMatch(ptn, n, t)
+			m, err := globMatch(ptn, n, t)
 			if err != nil {
 				select {
 				case errCh <- xerrors.Errorf("path.Match(exclude) error: %w", err):
@@ -359,13 +360,14 @@ func sendPath(ctx context.Context, ch chan *pathSet, rd fs.FS, root string, p st
 			m := true
 			if ptns != nil {
 				for _, ptn := range ptns {
-					m, err = path.Match(ptn, info.Name())
+					m, err = globMatch(ptn, n, t)
 					if err != nil {
 						select {
-						case errCh <- xerrors.Errorf("path.Match() error: %w", err):
+						case errCh <- xerrors.Errorf("path.Match(include) error: %w", err):
 						case <-ctx.Done():
 							return
 						}
+						continue
 					}
 					if m {
 						break

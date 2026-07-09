@@ -300,12 +300,30 @@ func FS(name string, fsys fs.FS) Argument {
 	}
 }
 
-// Pattern sets glob patterns (";"-separated for multiple, e.g. "*.go;*.md")
-// that a file's base name must match to be searched. Repeated calls replace
-// the previous patterns.
+// Pattern is Include's ";"-separated string form (e.g. "*.go;*.md"), for
+// passing a raw CLI flag value (e.g. httpsample's "-pattern") straight
+// through without splitting it into a []string first. It sets the same
+// Arguments.Patterns as Include, matched the same way (see Include's doc
+// comment for the base-name/relative-path matching rules). Repeated calls
+// replace the previous patterns.
 func Pattern(ptn string) Argument {
 	return func(args *Arguments) error {
 		args.Patterns = parsePatterns(ptn)
+		return nil
+	}
+}
+
+// Include sets glob patterns that a file must match to be searched, checked
+// against either the entry's base name or its search-root-relative path
+// (same matching rules as Exclude, including any-depth matching for
+// patterns containing "/" - see Exclude's doc comment). Unlike Exclude,
+// a non-matching directory is still recursed into; Include only filters
+// files, it doesn't prune traversal. Include and Pattern are two entry
+// points to the same Arguments.Patterns field. Repeated calls replace the
+// previous patterns.
+func Include(patterns ...string) Argument {
+	return func(args *Arguments) error {
+		args.Patterns = patterns
 		return nil
 	}
 }
