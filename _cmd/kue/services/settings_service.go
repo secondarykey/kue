@@ -182,7 +182,7 @@ func (s *SettingsService) OpenWindow() {
 	win := application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:                      "kue settings",
 		Width:                      640,
-		Height:                     480,
+		Height:                     560,
 		AlwaysOnTop:                true, // the main window is AlwaysOnTop; without this the settings window can end up hidden behind it
 		Frameless:                  true,
 		DefaultContextMenuDisabled: true,

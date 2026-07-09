@@ -18,19 +18,51 @@ const (
 	EventSearchDone     = "search:done"
 )
 
-// SearchOptions holds the parameters a frontend search form submits.
+// SearchOptions holds the parameters a frontend search form submits. Fields
+// mirror settings.Preset (plus Words, which isn't persisted); see Search for
+// how each maps onto a kue.Argument.
 type SearchOptions struct {
-	Directory string
-	Words     string
-	Recursive bool
-	// Exclude holds space-separated glob patterns (see kue.Exclude), e.g.
-	// "node_modules .git *.zip".
-	Exclude string
+	Directories []string
+	Words       string
+	Recursive   bool
+	// Include holds glob patterns (see kue.Include); a file must match at
+	// least one to be searched. Empty means no filtering.
+	Include []string
+	// Exclude holds glob patterns (see kue.Exclude); a matching file or
+	// directory is pruned from the search entirely.
+	Exclude []string
 	// IgnoreCase enables ASCII case-insensitive matching (see kue.Lowwer).
 	IgnoreCase bool
 	// FileNameOnly matches Words against file names instead of file
 	// contents, without opening/reading files (see kue.Target).
 	FileNameOnly bool
+
+	// And AND-combines multiple Words instead of the default OR (see
+	// kue.And).
+	And bool
+	// ScopeFile selects And's evaluation unit for content search: false
+	// requires all Words on the same line, true requires all Words
+	// somewhere in the file (see kue.Scope).
+	ScopeFile bool
+	// FirstMatchOnly stops scanning a file after its first match, instead
+	// of collecting every matching line (see kue.ToLast, inverted).
+	FirstMatchOnly bool
+	// Binary also searches binary files, instead of skipping them (see
+	// kue.Binary).
+	Binary bool
+
+	// LineSize caps how many bytes of a matching line are kept before
+	// truncation. 0 uses kue's default. Must be > 0 if set (see kue.LineSize).
+	LineSize int
+	// TooLargeText is the suffix appended to a line truncated at LineSize.
+	// "" uses kue's default (see kue.TooLargeText).
+	TooLargeText string
+	// MemorySize sets the byte size of the read buffer used to scan each
+	// file. 0 uses kue's default. Must be > 0 if set (see kue.MemorySize).
+	MemorySize int
+	// ThreadSize sets the maximum number of files scanned concurrently. 0
+	// uses kue's default. Must be > 0 if set (see kue.ThreadSize).
+	ThreadSize int
 }
 
 // ProgressEvent is the EventSearchProgress payload: a JSON-friendly snapshot
@@ -81,11 +113,15 @@ func NewSearchService() *SearchService {
 func (s *SearchService) Search(opts SearchOptions) error {
 
 	words := strings.Fields(opts.Words)
-	exclude := strings.Fields(opts.Exclude)
 
 	target := kue.TargetContent
 	if opts.FileNameOnly {
 		target = kue.TargetFileName
+	}
+
+	scope := kue.ScopeLine
+	if opts.ScopeFile {
+		scope = kue.ScopeFile
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -97,15 +133,34 @@ func (s *SearchService) Search(opts SearchOptions) error {
 	s.cancel = cancel
 	s.mu.Unlock()
 
-	rec, err := kue.Search(
-		kue.Directories(opts.Directory),
+	params := []kue.Argument{
+		kue.Directories(opts.Directories...),
 		kue.Words(words...),
 		kue.Recursion(opts.Recursive),
-		kue.Exclude(exclude...),
+		kue.Include(opts.Include...),
+		kue.Exclude(opts.Exclude...),
 		kue.Lowwer(opts.IgnoreCase),
 		kue.Target(target),
+		kue.And(opts.And),
+		kue.Scope(scope),
+		kue.ToLast(!opts.FirstMatchOnly),
+		kue.Binary(opts.Binary),
 		kue.Context(ctx),
-	)
+	}
+	if opts.LineSize > 0 {
+		params = append(params, kue.LineSize(opts.LineSize))
+	}
+	if opts.TooLargeText != "" {
+		params = append(params, kue.TooLargeText(opts.TooLargeText))
+	}
+	if opts.MemorySize > 0 {
+		params = append(params, kue.MemorySize(opts.MemorySize))
+	}
+	if opts.ThreadSize > 0 {
+		params = append(params, kue.ThreadSize(opts.ThreadSize))
+	}
+
+	rec, err := kue.Search(params...)
 	if err != nil {
 		cancel()
 		return err

@@ -22,18 +22,26 @@ export interface ProgressEvent {
 }
 
 /**
- * SearchOptions holds the parameters a frontend search form submits.
+ * SearchOptions holds the parameters a frontend search form submits. Fields
+ * mirror settings.Preset (plus Words, which isn't persisted); see Search for
+ * how each maps onto a kue.Argument.
  */
 export interface SearchOptions {
-    "Directory": string;
+    "Directories": string[] | null;
     "Words": string;
     "Recursive": boolean;
 
     /**
-     * Exclude holds space-separated glob patterns (see kue.Exclude), e.g.
-     * "node_modules .git *.zip".
+     * Include holds glob patterns (see kue.Include); a file must match at
+     * least one to be searched. Empty means no filtering.
      */
-    "Exclude": string;
+    "Include": string[] | null;
+
+    /**
+     * Exclude holds glob patterns (see kue.Exclude); a matching file or
+     * directory is pruned from the search entirely.
+     */
+    "Exclude": string[] | null;
 
     /**
      * IgnoreCase enables ASCII case-insensitive matching (see kue.Lowwer).
@@ -45,4 +53,53 @@ export interface SearchOptions {
      * contents, without opening/reading files (see kue.Target).
      */
     "FileNameOnly": boolean;
+
+    /**
+     * And AND-combines multiple Words instead of the default OR (see
+     * kue.And).
+     */
+    "And": boolean;
+
+    /**
+     * ScopeFile selects And's evaluation unit for content search: false
+     * requires all Words on the same line, true requires all Words
+     * somewhere in the file (see kue.Scope).
+     */
+    "ScopeFile": boolean;
+
+    /**
+     * FirstMatchOnly stops scanning a file after its first match, instead
+     * of collecting every matching line (see kue.ToLast, inverted).
+     */
+    "FirstMatchOnly": boolean;
+
+    /**
+     * Binary also searches binary files, instead of skipping them (see
+     * kue.Binary).
+     */
+    "Binary": boolean;
+
+    /**
+     * LineSize caps how many bytes of a matching line are kept before
+     * truncation. 0 uses kue's default. Must be > 0 if set (see kue.LineSize).
+     */
+    "LineSize": number;
+
+    /**
+     * TooLargeText is the suffix appended to a line truncated at LineSize.
+     * "" uses kue's default (see kue.TooLargeText).
+     */
+    "TooLargeText": string;
+
+    /**
+     * MemorySize sets the byte size of the read buffer used to scan each
+     * file. 0 uses kue's default. Must be > 0 if set (see kue.MemorySize).
+     */
+    "MemorySize": number;
+
+    /**
+     * ThreadSize sets the maximum number of files scanned concurrently. 0
+     * uses kue's default. Must be > 0 if set (see kue.ThreadSize).
+     */
+    "ThreadSize": number;
 }

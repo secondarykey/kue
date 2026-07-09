@@ -7,6 +7,12 @@ import (
 	"strings"
 )
 
+// storeVersion is the current on-disk schema version written by Save and
+// expected (or migrated from) by Load. Bump this and add a migration branch
+// in Load whenever Preset's fields change in a way that breaks decoding an
+// older presets.json.
+const storeVersion = 2
+
 // Repository loads and saves a Store as JSON under the OS's per-user config
 // directory (e.g. %AppData%\<appName>\presets.json on Windows).
 type Repository struct {
@@ -29,22 +35,38 @@ func NewRepository(appName string) (*Repository, error) {
 	}, nil
 }
 
+// presetV1 and storeV1 are the pre-Version presets.json schema (Preset had a
+// single Directory string and a space-separated Exclude string, rather than
+// []string fields). Kept only so Load can migrate an old file into the
+// current Store; never written.
+type presetV1 struct {
+	Name         string `json:"name"`
+	Directory    string `json:"directory"`
+	Exclude      string `json:"exclude"`
+	Recursive    bool   `json:"recursive"`
+	IgnoreCase   bool   `json:"ignoreCase"`
+	FileNameOnly bool   `json:"fileNameOnly"`
+}
+
+type storeV1 struct {
+	Presets  []presetV1 `json:"presets"`
+	LastUsed string     `json:"lastUsed"`
+}
+
 // Load returns the saved Store. If presets.json doesn't exist yet, it falls
 // back to migrating the legacy lastsearch.json (a single Directory/Exclude
 // pair from before named presets existed) into a one-entry Store named
 // "default". If neither file exists, it returns the zero Store (not an
 // error) rather than failing on first run.
 //
-// Load does not write presets.json itself when migrating; the migrated Store
-// is only persisted once the caller calls Save.
+// Load does not write presets.json itself when migrating (from either
+// lastsearch.json or an unversioned v1 presets.json); the migrated Store is
+// only persisted once the caller calls Save, which always writes the
+// current version.
 func (r *Repository) Load() (Store, error) {
 	data, err := os.ReadFile(r.path)
 	if err == nil {
-		var s Store
-		if err := json.Unmarshal(data, &s); err != nil {
-			return Store{}, err
-		}
-		return s, nil
+		return decodeStore(data)
 	}
 	if !os.IsNotExist(err) {
 		return Store{}, err
@@ -67,16 +89,72 @@ func (r *Repository) Load() (Store, error) {
 	}
 	return Store{
 		Presets: []Preset{{
-			Name:      "default",
-			Directory: last.Directory,
-			Exclude:   last.Exclude,
-			Recursive: true,
+			Name:        "default",
+			Directories: []string{last.Directory},
+			Exclude:     splitFields(last.Exclude),
+			Recursive:   true,
 		}},
 		LastUsed: "default",
 	}, nil
 }
 
+// splitFields is strings.Fields, but returns nil (rather than a non-nil
+// empty slice) when s has no fields, so a Preset converted from a legacy
+// format round-trips to the same zero value as one that never set the
+// field in the first place.
+func splitFields(s string) []string {
+	f := strings.Fields(s)
+	if len(f) == 0 {
+		return nil
+	}
+	return f
+}
+
+// decodeStore decodes presets.json's contents, migrating from the
+// unversioned v1 schema if needed.
+func decodeStore(data []byte) (Store, error) {
+	var probe struct {
+		Version int `json:"version"`
+	}
+	if err := json.Unmarshal(data, &probe); err != nil {
+		return Store{}, err
+	}
+
+	if probe.Version >= 2 {
+		var s Store
+		if err := json.Unmarshal(data, &s); err != nil {
+			return Store{}, err
+		}
+		return s, nil
+	}
+
+	// Version == 0: either a genuinely absent field (v1) or an unexpected
+	// value; treat both as v1 since that's the only older schema that ever
+	// shipped.
+	var v1 storeV1
+	if err := json.Unmarshal(data, &v1); err != nil {
+		return Store{}, err
+	}
+	var presets []Preset
+	for _, p := range v1.Presets {
+		var dirs []string
+		if strings.TrimSpace(p.Directory) != "" {
+			dirs = []string{p.Directory}
+		}
+		presets = append(presets, Preset{
+			Name:         p.Name,
+			Directories:  dirs,
+			Exclude:      splitFields(p.Exclude),
+			Recursive:    p.Recursive,
+			IgnoreCase:   p.IgnoreCase,
+			FileNameOnly: p.FileNameOnly,
+		})
+	}
+	return Store{Presets: presets, LastUsed: v1.LastUsed}, nil
+}
+
 func (r *Repository) Save(s Store) error {
+	s.Version = storeVersion
 	data, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
 		return err
