@@ -78,7 +78,7 @@ func main() {
 		// Starts at exactly the search row's height (keep in sync with
 		// MainWindow.tsx's COMPACT_WINDOW_HEIGHT); the frontend grows the
 		// window once a search is in progress/has results.
-		Height:    64,
+		Height:    62,
 		Frameless: true,
 		// Fully transparent window background (the settings window stays
 		// opaque). The desktop shows through wherever the page's CSS is
