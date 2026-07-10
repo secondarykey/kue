@@ -706,14 +706,17 @@ body {
     font-size: 12px;
 }
 
-.settings-form .field {
+/* Scoped to the whole settings window (not just the preset form) so the
+   General tab's inputs get the compact sizing too — the base .field is
+   sized for the main window's large search box. */
+.settings-window .field {
     font-size: 14px;
     padding: 8px 10px;
 }
-.settings-form .input-group .field {
+.settings-window .input-group .field {
     padding-right: 96px;
 }
-.settings-form .field-btn {
+.settings-window .field-btn {
     padding: 0 14px;
     font-size: 13px;
 }

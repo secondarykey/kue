@@ -242,13 +242,13 @@ function SettingsWindow() {
     }
   }
 
-  // Saved on blur/Enter rather than per-keystroke; a no-op if the trimmed
-  // value hasn't actually changed. Reverts the draft to the last-saved value
-  // if SaveConfig fails.
-  const commitOpenCommand = async () => {
-    const value = openCommandDraft.trim()
+  // Saved on blur/Enter (or straight from the Browse picker) rather than
+  // per-keystroke; a no-op if the trimmed value hasn't actually changed.
+  // Reverts the draft to the last-saved value if SaveConfig fails.
+  const saveOpenCommand = async (raw: string) => {
+    const value = raw.trim()
+    setOpenCommandDraft(value)
     if (value === config.openCommand) {
-      setOpenCommandDraft(value)
       return
     }
     setConfigError('')
@@ -260,6 +260,22 @@ function SettingsWindow() {
       setConfig(previous)
       setOpenCommandDraft(previous.openCommand)
       setConfigError(String(err))
+    }
+  }
+
+  const commitOpenCommand = () => saveOpenCommand(openCommandDraft)
+
+  // Pick the program with a file dialog; the path lands quoted (when it
+  // contains spaces) so internal/opener's splitCommand keeps it whole, and
+  // extra arguments can still be typed after it by hand.
+  const browseOpenCommand = async () => {
+    const file = await Dialogs.OpenFile({
+      Title: 'Select the program used to open files',
+      CanChooseDirectories: false,
+      CanChooseFiles: true,
+    })
+    if (file && typeof file === 'string') {
+      await saveOpenCommand(file.includes(' ') ? `"${file}"` : file)
     }
   }
 
@@ -364,15 +380,20 @@ function SettingsWindow() {
             <span className="settings-section-title">Files</span>
             <label className="settings-label">
               Open command
-              <input
-                className="field"
-                type="text"
-                value={openCommandDraft}
-                onChange={(e) => setOpenCommandDraft(e.target.value)}
-                onBlur={commitOpenCommand}
-                onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
-                placeholder="explorer / open / xdg-open (OS default)"
-              />
+              <div className="input-group">
+                <input
+                  className="field"
+                  type="text"
+                  value={openCommandDraft}
+                  onChange={(e) => setOpenCommandDraft(e.target.value)}
+                  onBlur={commitOpenCommand}
+                  onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
+                  placeholder="explorer / open / xdg-open (OS default)"
+                />
+                <div className="field-btn-group">
+                  <button type="button" className="field-btn" onClick={browseOpenCommand}>Browse…</button>
+                </div>
+              </div>
             </label>
             <p className="settings-hint">
               Blank = OS default. Quote a program path containing spaces. The file's full path is appended as the
