@@ -106,7 +106,7 @@ func main() {
 		DefaultContextMenuDisabled: true,
 		// The default (browser-native) context menu is disabled above, which
 		// is what normally exposes "Inspect"; DevTools stays reachable via
-		// the custom right-click menu's "Open DevTools" item (see App.tsx).
+		// F12 (global keydown handler in App.tsx).
 		DevToolsEnabled: true,
 		Mac: application.MacWindow{
 			InvisibleTitleBarHeight: 50,

@@ -84,10 +84,6 @@ function MainWindow() {
   // Settings window (see SettingsWindow.tsx); this window only picks one.
   const [presets, setPresets] = useState<Preset[]>([])
   const [selectedName, setSelectedName] = useState('')
-  // The window is frameless (see main.go), so there's no native title bar to
-  // minimise/close from; right-clicking anywhere brings up a small menu that
-  // does it instead.
-  const [windowMenu, setWindowMenu] = useState<{ x: number; y: number } | null>(null)
   // Config.WindowSize; drives the window dimensions below (the control
   // scales are pure CSS, keyed on the data-size attribute applyWindowConfig
   // stamps).
@@ -188,27 +184,6 @@ function MainWindow() {
     }
     requestAnimationFrame(step)
   }, [targetWindowWidth, targetWindowHeight])
-
-  useEffect(() => {
-    if (!windowMenu) {
-      return
-    }
-    const close = () => setWindowMenu(null)
-    const closeOnEscape = (e: KeyboardEvent) => e.key === 'Escape' && close()
-    window.addEventListener('click', close)
-    window.addEventListener('resize', close)
-    window.addEventListener('keydown', closeOnEscape)
-    return () => {
-      window.removeEventListener('click', close)
-      window.removeEventListener('resize', close)
-      window.removeEventListener('keydown', closeOnEscape)
-    }
-  }, [windowMenu])
-
-  const openWindowMenu = (e: MouseEvent) => {
-    e.preventDefault()
-    setWindowMenu({ x: e.clientX, y: e.clientY })
-  }
 
   const toggleExpanded = (key: string) => {
     setExpanded((prev) => {
@@ -313,7 +288,7 @@ function MainWindow() {
   }
 
   return (
-    <main className="app" onContextMenu={openWindowMenu}>
+    <main className="app">
       <div className="search-form">
         <div className="field-row">
           <div className="input-group input-group--icon input-group--preset">
@@ -455,23 +430,6 @@ function MainWindow() {
         </div>
       )}
 
-      {windowMenu && (
-        <div
-          className="window-menu"
-          style={{ left: windowMenu.x, top: windowMenu.y }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button className="window-menu-item" onClick={() => { setWindowMenu(null); WailsWindow.OpenDevTools() }}>
-            Open DevTools
-          </button>
-          <button className="window-menu-item" onClick={() => { setWindowMenu(null); WailsWindow.Minimise() }}>
-            Minimize
-          </button>
-          <button className="window-menu-item" onClick={() => { setWindowMenu(null); WailsWindow.Close() }}>
-            Close
-          </button>
-        </div>
-      )}
     </main>
   )
 }
