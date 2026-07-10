@@ -104,6 +104,10 @@ function MainWindow() {
   // the summary itself — and its live counters — stay visible; the window
   // shrinks to just the search row + summary bar.
   const [resultsCollapsed, setResultsCollapsed] = useState(false)
+  // Whether a search has been run since the words were last cleared: keeps
+  // the summary line visible after a search that found nothing, instead of
+  // the whole results UI vanishing as if nothing had happened.
+  const [hasSearched, setHasSearched] = useState(false)
 
   // Results/progress arrive as events, not as the Search() return value (a
   // search over a big tree can find far more than fits comfortably in one
@@ -158,8 +162,17 @@ function MainWindow() {
     }).catch(console.error)
   }, [])
 
-  const hasSearchActivity = searching || results.length > 0
+  const hasSearchActivity = searching || hasSearched || results.length > 0
   const windowState: WindowState = !hasSearchActivity ? 'compact' : resultsCollapsed ? 'collapsed' : 'expanded'
+
+  // A search that ends with no matches folds down to just the summary line
+  // ("0/N files") rather than leaving a big empty panel open.
+  useEffect(() => {
+    if (!searching && hasSearched && results.length === 0) {
+      setResultsCollapsed(true)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searching])
 
   // Wails resizes the native window instantly, so size changes are animated
   // here in JS (repeated SetSize calls eased over ~220ms) to give the window
@@ -313,6 +326,7 @@ function MainWindow() {
     setExpanded(new Set())
     setVisibleCount(RESULT_PAGE_SIZE)
     setResultsCollapsed(false)
+    setHasSearched(true)
     setSearching(true)
     try {
       await SearchService.Search({
@@ -353,6 +367,7 @@ function MainWindow() {
     setExpanded(new Set())
     setVisibleCount(RESULT_PAGE_SIZE)
     setResultsCollapsed(false)
+    setHasSearched(false)
     wordsInputRef.current?.focus()
   }
 
@@ -483,6 +498,9 @@ function MainWindow() {
 
       {hasSearchActivity && !resultsCollapsed && (
         <div className="results" ref={resultsRef}>
+          {!searching && results.length === 0 && (
+            <p className="results-empty">No matches</p>
+          )}
           {results.slice(0, visibleCount).map((r) => {
             const key = r.root + '/' + r.path
             const isOpen = expanded.has(key)

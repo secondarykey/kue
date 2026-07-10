@@ -405,6 +405,13 @@ body {
     font-size: 11px;
 }
 
+.results-empty {
+    margin: 0;
+    padding: 2px 4px;
+    color: var(--muted);
+    font-size: 12.5px;
+}
+
 /* Sentinel at the bottom of the result list; scrolling it into view loads
    the next page of results (see MainWindow.tsx). */
 .results-more {
