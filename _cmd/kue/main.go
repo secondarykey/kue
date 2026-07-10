@@ -75,10 +75,10 @@ func main() {
 		Title:       "kue",
 		Width:       1000,
 		AlwaysOnTop: cfg.AlwaysOnTop,
-		// Starts small enough to show just the search box; the frontend grows
-		// the window (see App.tsx's windowExpanded effect) once the Settings
-		// panel is opened or a search is in progress/has results.
-		Height:    100,
+		// Starts at exactly the search row's height (keep in sync with
+		// MainWindow.tsx's COMPACT_WINDOW_HEIGHT); the frontend grows the
+		// window once a search is in progress/has results.
+		Height:    64,
 		Frameless: true,
 		// Fully transparent window background (the settings window stays
 		// opaque). The desktop shows through wherever the page's CSS is

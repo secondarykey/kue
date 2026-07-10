@@ -10,7 +10,11 @@ import type { Preset } from '../bindings/kue-desktop/internal/settings/models'
 // The window starts small enough to show just the search box (see main.go's
 // initial Height) and grows once a search is running or has results.
 const WINDOW_WIDTH = 1000
-const COMPACT_WINDOW_HEIGHT = 100
+// Fits the search row exactly: the input is ~64px tall (28px font * 1.2
+// line-height + 14px vertical padding * 2 + 2px border) and .app has no
+// vertical padding (left-only, see style.css). Keep in sync with main.go's
+// initial window Height.
+const COMPACT_WINDOW_HEIGHT = 64
 const EXPANDED_WINDOW_HEIGHT = 760
 const RESIZE_ANIMATION_MS = 220
 // How many result files are rendered at once; scrolling to the bottom of the
