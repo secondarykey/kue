@@ -382,21 +382,20 @@ body {
     padding: 0.6rem 0.8rem;
 }
 
-/* Clickable bar between the search row and the result list: shows the live
-   counters and folds the list below it away / back (see MainWindow.tsx's
-   resultsCollapsed). Fixed 28px tall — COLLAPSED_RESULTS_EXTRA in
-   MainWindow.tsx assumes it. */
+/* Clickable plain-text line between the search row and the result list:
+   shows the live counters and folds the list below it away / back (see
+   MainWindow.tsx's resultsCollapsed, whose COLLAPSED_RESULTS_EXTRA assumes
+   roughly one text line here). Deliberately not a panel — just text with a
+   leading ">" caret that points down while the list is open. */
 .results-summary {
     flex: 0 0 auto;
     display: flex;
     align-items: center;
     gap: 6px;
-    height: 28px;
-    padding: 0 10px;
     margin: 0;
-    background: var(--panel);
-    border: 1px solid var(--glass-border);
-    border-radius: var(--radius);
+    padding: 0;
+    border: none;
+    background: transparent;
     color: var(--muted);
     font: inherit;
     font-size: 12.5px;
@@ -405,6 +404,14 @@ body {
 }
 .results-summary:hover {
     color: var(--text);
+}
+.results-summary-caret {
+    display: inline-block;
+    font-weight: 700;
+    transition: transform 0.15s ease;
+}
+.results-summary-caret.is-open {
+    transform: rotate(90deg);
 }
 
 .results-status {

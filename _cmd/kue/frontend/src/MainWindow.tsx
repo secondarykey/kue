@@ -27,9 +27,9 @@ const WINDOW_SIZES: Record<SizeMode, { width: number; compact: number }> = {
 // mode, so the expanded height doesn't scale with it.
 const EXPANDED_WINDOW_HEIGHT = 760
 // Extra height for the collapsed-results state: the .app gap (0.9rem) plus
-// the 28px results-summary bar, rounded up — the window is transparent, so
-// a px of slack at the bottom is invisible.
-const COLLAPSED_RESULTS_EXTRA = 43
+// the plain-text results-summary line (~16px), rounded up — the window is
+// transparent, so a px of slack at the bottom is invisible.
+const COLLAPSED_RESULTS_EXTRA = 32
 const RESIZE_ANIMATION_MS = 220
 // How many result files are rendered at once; scrolling to the bottom of the
 // list reveals the next page (see the IntersectionObserver effect below).
@@ -405,7 +405,7 @@ function MainWindow() {
           onClick={() => setResultsCollapsed((c) => !c)}
           title={resultsCollapsed ? 'Show results' : 'Hide results'}
         >
-          <span className="result-caret">{resultsCollapsed ? '▸' : '▾'}</span>
+          <span className={`results-summary-caret${resultsCollapsed ? '' : ' is-open'}`}>&gt;</span>
           <span>
             {searching && <span className="results-status">Searching… </span>}
             <span className="results-fraction">{results.length}/{progress?.filesScanned ?? 0}</span> files
