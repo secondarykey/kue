@@ -33,6 +33,17 @@ html, body {
     background: transparent;
 }
 
+/* Main window only: every surface built on --panel (search field, buttons,
+   results panel, chips, window menu) turns translucent so the whole window
+   reads as floating glass rather than opaque slabs over a transparent
+   backdrop. Raise the alpha if text gets hard to read on busy wallpapers —
+   CSS backdrop-filter can't blur the desktop behind a transparent Wails
+   window, so readability comes from this tint alone. The settings window
+   keeps the opaque default. */
+:root[data-window="main"] {
+    --panel: rgba(20, 22, 31, 0.72);
+}
+
 body {
     --wails-draggable: drag;
 }
