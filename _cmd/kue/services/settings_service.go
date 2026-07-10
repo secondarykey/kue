@@ -16,6 +16,16 @@ import (
 // (main or settings) can refresh its preset list.
 const EventSettingsChanged = "settings:changed"
 
+// EventWindowFocus is emitted (no payload) whenever one of the app's
+// windows regains OS focus. WebView2 can lose the IME (TSF) context when a
+// window is deactivated and reactivated, and refocusing the same element
+// doesn't rebuild it, so App.tsx reacts by bouncing focus through a hidden
+// input. Hooked via events.Windows.WindowSetFocus — Windows-specific on
+// purpose: events.Common.WindowFocus never fires on Windows, and the other
+// platforms don't have the bug. Emitted from main.go (main window) and
+// OpenWindow (settings window).
+const EventWindowFocus = "window:focus"
+
 // SettingsService manages named search presets, app-wide Config, and the
 // settings window used to edit them. It is the only place besides
 // SearchService allowed to import both the kue-desktop settings package and
@@ -271,5 +281,9 @@ func (s *SettingsService) OpenWindow() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		s.win = nil
+	})
+	// IME (TSF) context workaround; see EventWindowFocus.
+	win.OnWindowEvent(events.Windows.WindowSetFocus, func(_ *application.WindowEvent) {
+		application.Get().Event.Emit(EventWindowFocus)
 	})
 }

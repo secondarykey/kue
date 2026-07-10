@@ -6,6 +6,7 @@ import (
 	"log/slog"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"kue"
 	"kue-desktop/internal/settings"
@@ -117,6 +118,10 @@ func main() {
 		URL:              "/",
 	})
 	settingsSvc.SetMainWindow(mainWin)
+	// IME (TSF) context workaround; see services.EventWindowFocus.
+	mainWin.OnWindowEvent(events.Windows.WindowSetFocus, func(_ *application.WindowEvent) {
+		app.Event.Emit(services.EventWindowFocus)
+	})
 
 	if err := app.Run(); err != nil {
 		log.Fatal(err)

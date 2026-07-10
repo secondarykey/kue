@@ -1,4 +1,5 @@
-import { Window as WailsWindow } from '@wailsio/runtime'
+import { useEffect, useRef } from 'react'
+import { Events, Window as WailsWindow } from '@wailsio/runtime'
 import MainWindow from './MainWindow'
 import SettingsWindow from './SettingsWindow'
 
@@ -32,7 +33,78 @@ window.addEventListener('keydown', (e) => {
 })
 
 function App() {
-  return windowType === 'settings' ? <SettingsWindow /> : <MainWindow />
+  // On Windows, WebView2 can lose the IME (TSF) context when the window is
+  // deactivated and reactivated: Japanese input stops converting in the
+  // focused field. Refocusing the same element does NOT rebuild the
+  // context, but moving focus through another input does — so when Go
+  // reports the window regained focus (window:focus, emitted from
+  // events.Windows.WindowSetFocus in main.go / SettingsService), focus is
+  // bounced through this off-screen input and back, restoring the caret.
+  const hiddenFocusRef = useRef<HTMLInputElement>(null)
+  const composingRef = useRef(false)
+
+  useEffect(() => {
+    // Moving focus mid-composition would corrupt the text being converted.
+    const onCompositionStart = () => { composingRef.current = true }
+    const onCompositionEnd = () => { composingRef.current = false }
+    window.addEventListener('compositionstart', onCompositionStart)
+    window.addEventListener('compositionend', onCompositionEnd)
+
+    const off = Events.On('window:focus', () => {
+      // The event is app-wide; only the window that actually has focus
+      // should react.
+      if (!document.hasFocus() || composingRef.current) {
+        return
+      }
+      const active = document.activeElement
+      // Only text fields have an IME context (and setSelectionRange throws
+      // on non-text input types).
+      const isTextField = active instanceof HTMLTextAreaElement
+        || (active instanceof HTMLInputElement && active.type === 'text')
+      if (!isTextField || active === hiddenFocusRef.current || !hiddenFocusRef.current) {
+        return
+      }
+      const field = active as HTMLInputElement | HTMLTextAreaElement
+      const start = field.selectionStart
+      const end = field.selectionEnd
+      hiddenFocusRef.current.focus()
+      requestAnimationFrame(() => {
+        field.focus()
+        if (start !== null && end !== null) {
+          field.setSelectionRange(start, end)
+        }
+      })
+    })
+    return () => {
+      off()
+      window.removeEventListener('compositionstart', onCompositionStart)
+      window.removeEventListener('compositionend', onCompositionEnd)
+    }
+  }, [])
+
+  return (
+    <>
+      {windowType === 'settings' ? <SettingsWindow /> : <MainWindow />}
+      {/* Relay target for the IME focus reset above: off-screen and outside
+          the Tab order, it exists only to be focused for one frame. */}
+      <input
+        ref={hiddenFocusRef}
+        type="text"
+        tabIndex={-1}
+        aria-hidden="true"
+        readOnly
+        style={{
+          position: 'fixed',
+          top: '-9999px',
+          left: '-9999px',
+          width: 0,
+          height: 0,
+          opacity: 0,
+          pointerEvents: 'none',
+        }}
+      />
+    </>
+  )
 }
 
 export default App
