@@ -26,6 +26,10 @@ const WINDOW_SIZES: Record<SizeMode, { width: number; compact: number }> = {
 // The results list is rendered at the same (smallest) text size in every
 // mode, so the expanded height doesn't scale with it.
 const EXPANDED_WINDOW_HEIGHT = 760
+// Extra height for the collapsed-results state: the .app gap (0.9rem) plus
+// the 28px results-summary bar, rounded up — the window is transparent, so
+// a px of slack at the bottom is invisible.
+const COLLAPSED_RESULTS_EXTRA = 43
 const RESIZE_ANIMATION_MS = 220
 // How many result files are rendered at once; scrolling to the bottom of the
 // list reveals the next page (see the IntersectionObserver effect below).
@@ -88,6 +92,10 @@ function MainWindow() {
   // scales are pure CSS, keyed on the data-size attribute applyWindowConfig
   // stamps).
   const [sizeMode, setSizeMode] = useState<SizeMode>('big')
+  // Folds the result list away (clicking the summary bar toggles it) while
+  // the summary itself — and its live counters — stay visible; the window
+  // shrinks to just the search row + summary bar.
+  const [resultsCollapsed, setResultsCollapsed] = useState(false)
 
   // Results/progress arrive as events, not as the Search() return value (a
   // search over a big tree can find far more than fits comfortably in one
@@ -144,7 +152,9 @@ function MainWindow() {
 
   const hasSearchActivity = searching || results.length > 0
   const targetWindowWidth = WINDOW_SIZES[sizeMode].width
-  const targetWindowHeight = hasSearchActivity ? EXPANDED_WINDOW_HEIGHT : WINDOW_SIZES[sizeMode].compact
+  const targetWindowHeight = hasSearchActivity
+    ? (resultsCollapsed ? WINDOW_SIZES[sizeMode].compact + COLLAPSED_RESULTS_EXTRA : EXPANDED_WINDOW_HEIGHT)
+    : WINDOW_SIZES[sizeMode].compact
 
   // Wails resizes the native window instantly, so size changes are animated
   // here in JS (repeated SetSize calls eased over ~220ms) to give the window
@@ -251,6 +261,7 @@ function MainWindow() {
     setError('')
     setExpanded(new Set())
     setVisibleCount(RESULT_PAGE_SIZE)
+    setResultsCollapsed(false)
     setSearching(true)
     try {
       await SearchService.Search({
@@ -290,6 +301,7 @@ function MainWindow() {
     setError('')
     setExpanded(new Set())
     setVisibleCount(RESULT_PAGE_SIZE)
+    setResultsCollapsed(false)
     wordsInputRef.current?.focus()
   }
 
@@ -386,15 +398,26 @@ function MainWindow() {
 
       {error && <p className="error">{error}</p>}
 
-      {(searching || results.length > 0) && (
-        <div className="results" ref={resultsRef}>
-          <p className="results-summary">
+      {hasSearchActivity && (
+        <button
+          type="button"
+          className="results-summary"
+          onClick={() => setResultsCollapsed((c) => !c)}
+          title={resultsCollapsed ? 'Show results' : 'Hide results'}
+        >
+          <span className="result-caret">{resultsCollapsed ? '▸' : '▾'}</span>
+          <span>
             {searching && <span className="results-status">Searching… </span>}
             <span className="results-fraction">{results.length}/{progress?.filesScanned ?? 0}</span> files
             {totalMatches > 0 && (
               <span className="results-extra"> ({totalMatches} line{totalMatches === 1 ? '' : 's'})</span>
             )}
-          </p>
+          </span>
+        </button>
+      )}
+
+      {hasSearchActivity && !resultsCollapsed && (
+        <div className="results" ref={resultsRef}>
           {results.slice(0, visibleCount).map((r) => {
             const key = r.root + '/' + r.path
             const isOpen = expanded.has(key)

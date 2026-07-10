@@ -105,7 +105,7 @@ body {
 
 .field, .field-btn, .icon-btn, .checkbox, .result, .window-menu,
 .settings-close-btn, .settings-list-item, .settings-new-btn, .settings-tab,
-.preset-select {
+.preset-select, .results-summary {
     --wails-draggable: no-drag;
 }
 
@@ -382,10 +382,29 @@ body {
     padding: 0.6rem 0.8rem;
 }
 
+/* Clickable bar between the search row and the result list: shows the live
+   counters and folds the list below it away / back (see MainWindow.tsx's
+   resultsCollapsed). Fixed 28px tall — COLLAPSED_RESULTS_EXTRA in
+   MainWindow.tsx assumes it. */
 .results-summary {
-    margin: 0 0 0.6rem;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 10px;
+    margin: 0;
+    background: var(--panel);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius);
     color: var(--muted);
+    font: inherit;
     font-size: 12.5px;
+    text-align: left;
+    cursor: pointer;
+}
+.results-summary:hover {
+    color: var(--text);
 }
 
 .results-status {
