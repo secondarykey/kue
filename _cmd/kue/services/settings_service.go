@@ -238,7 +238,7 @@ func (s *SettingsService) OpenWindow() {
 		return
 	}
 
-	win := application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
+	opts := application.WebviewWindowOptions{
 		Title:  "kue settings",
 		Width:  640,
 		Height: 560,
@@ -251,7 +251,20 @@ func (s *SettingsService) OpenWindow() {
 		DevToolsEnabled:            true,
 		BackgroundColour:           application.NewRGB(6, 7, 15),
 		URL:                        "/?window=settings",
-	})
+	}
+
+	// Without an explicit Screen, the default WindowCentered placement
+	// centers on the OS-default (primary) screen, which on a multi-monitor
+	// setup can be a different monitor from the one the main window is on.
+	// Center on the main window's screen instead (nil Screen — main window
+	// unset or no screen found — falls back to the OS default).
+	if s.mainWin != nil {
+		x, y := s.mainWin.Position()
+		w, h := s.mainWin.Size()
+		opts.Screen = application.Get().Screen.ScreenNearestDipRect(application.Rect{X: x, Y: y, Width: w, Height: h})
+	}
+
+	win := application.Get().Window.NewWithOptions(opts)
 	s.win = win
 
 	win.OnWindowEvent(events.Common.WindowClosing, func(_ *application.WindowEvent) {
