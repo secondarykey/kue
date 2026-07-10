@@ -315,15 +315,28 @@ function MainWindow() {
               )}
             </div>
           </div>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={() => SettingsService.OpenWindow().catch(console.error)}
-            aria-label="Settings"
-            title="Settings"
-          >
-            <FiSettings />
-          </button>
+          {/* Close on top, settings below — stacked to the input's height so
+              the window can be closed without the right-click menu. */}
+          <div className="icon-btn-stack">
+            <button
+              type="button"
+              className="icon-btn icon-btn--stacked"
+              onClick={() => WailsWindow.Close()}
+              aria-label="Close"
+              title="Close"
+            >
+              <FiX />
+            </button>
+            <button
+              type="button"
+              className="icon-btn icon-btn--stacked"
+              onClick={() => SettingsService.OpenWindow().catch(console.error)}
+              aria-label="Settings"
+              title="Settings"
+            >
+              <FiSettings />
+            </button>
+          </div>
         </div>
 
         {presets.length === 0 && (

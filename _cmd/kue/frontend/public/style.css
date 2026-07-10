@@ -171,6 +171,28 @@ body {
     border-color: rgba(255, 255, 255, 0.25);
 }
 
+/* Close (top) + settings (bottom) stacked into the footprint of the old
+   single settings button: the stack stretches to the search input's height
+   and each button takes half of it. */
+.icon-btn-stack {
+    flex: 0 0 auto;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+}
+.icon-btn--stacked {
+    flex: 1;
+    padding: 0 14px;
+    font-size: 16px;
+}
+.icon-btn--stacked:first-child {
+    border-radius: var(--radius) var(--radius) 0 0;
+    border-bottom: none;
+}
+.icon-btn--stacked:last-child {
+    border-radius: 0 0 var(--radius) var(--radius);
+}
+
 /* The preset <select> sits inside .input-group--preset, overlaid on the
    input's left edge — the mirror image of .field-btn-group on the right —
    so preset + words + search buttons read as a single control. */
