@@ -206,15 +206,26 @@ body {
     border: none;
     border-right: 1px solid var(--glass-border);
     border-radius: var(--radius) 0 0 var(--radius);
-    background: rgba(255, 255, 255, 0.05);
+    /* appearance: none drops the native dropdown arrow (pinned to the right
+       edge, uncomfortably close to the divider); the chevron is drawn as a
+       background SVG instead so it can sit a bit further left of the edge.
+       The SVG stroke is --muted (#9aa6c0) inlined, since a background-image
+       can't reference CSS variables. */
+    appearance: none;
+    -webkit-appearance: none;
+    background: rgba(255, 255, 255, 0.05)
+        url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239aa6c0' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+        no-repeat right 16px center;
     color: var(--text);
     font-size: 14px;
-    padding: 0 10px;
+    padding: 0 34px 0 10px;
     outline: none;
     cursor: pointer;
 }
 .preset-select:hover {
-    background: rgba(255, 255, 255, 0.09);
+    /* background-color, not the background shorthand, so the chevron
+       background-image survives hover */
+    background-color: rgba(255, 255, 255, 0.09);
 }
 .preset-select:disabled {
     opacity: 0.5;
