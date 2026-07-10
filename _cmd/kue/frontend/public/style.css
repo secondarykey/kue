@@ -31,7 +31,8 @@ body {
 #root { display: contents; }
 
 .field, .field-btn, .icon-btn, .checkbox, .result, .window-menu,
-.settings-close-btn, .settings-list-item, .settings-new-btn, .settings-tab {
+.settings-close-btn, .settings-list-item, .settings-new-btn, .settings-tab,
+.preset-select {
     --wails-draggable: no-drag;
 }
 
@@ -170,19 +171,39 @@ body {
     border-color: rgba(255, 255, 255, 0.25);
 }
 
+/* The preset <select> sits inside .input-group--preset, overlaid on the
+   input's left edge — the mirror image of .field-btn-group on the right —
+   so preset + words + search buttons read as a single control. */
+.input-group--preset .field {
+    padding-left: 172px;
+}
+
 .preset-select {
-    flex: 0 1 auto;
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
     width: 160px;
-    max-width: 30vw;
+    border: none;
+    border-right: 1px solid var(--glass-border);
+    border-radius: var(--radius) 0 0 var(--radius);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text);
     font-size: 14px;
-    padding: 10px;
-    box-sizing: border-box;
-    height: calc(28px * 1.2 + 14px * 2 + 2px);
+    padding: 0 10px;
+    outline: none;
     cursor: pointer;
+}
+.preset-select:hover {
+    background: rgba(255, 255, 255, 0.09);
 }
 .preset-select:disabled {
     opacity: 0.5;
     cursor: default;
+}
+.preset-select option {
+    background: var(--panel);
+    color: var(--text);
 }
 
 .preset-hint {

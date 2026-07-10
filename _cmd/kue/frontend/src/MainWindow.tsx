@@ -264,7 +264,23 @@ function MainWindow() {
     <main className="app" onContextMenu={openWindowMenu}>
       <div className="search-form">
         <div className="field-row">
-          <div className="input-group input-group--icon">
+          <div className="input-group input-group--icon input-group--preset">
+            {/* Overlaid on the input's left edge (mirroring the search/clear
+                buttons overlaid on the right) so preset + words + search read
+                as one control; see .preset-select in style.css. */}
+            <select
+              className="preset-select"
+              value={selectedName}
+              onChange={(e) => selectPreset(e.target.value)}
+              disabled={presets.length === 0}
+              aria-label="Preset"
+              title="Preset"
+            >
+              {presets.length === 0 && <option value="">No presets</option>}
+              {presets.map((p) => (
+                <option key={p.name} value={p.name}>{p.name}</option>
+              ))}
+            </select>
             <input
               ref={wordsInputRef}
               className="field"
@@ -299,19 +315,6 @@ function MainWindow() {
               )}
             </div>
           </div>
-          <select
-            className="field preset-select"
-            value={selectedName}
-            onChange={(e) => selectPreset(e.target.value)}
-            disabled={presets.length === 0}
-            aria-label="Preset"
-            title="Preset"
-          >
-            {presets.length === 0 && <option value="">No presets</option>}
-            {presets.map((p) => (
-              <option key={p.name} value={p.name}>{p.name}</option>
-            ))}
-          </select>
           <button
             type="button"
             className="icon-btn"
