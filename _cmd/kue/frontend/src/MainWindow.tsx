@@ -165,15 +165,6 @@ function MainWindow() {
   const hasSearchActivity = searching || hasSearched || results.length > 0
   const windowState: WindowState = !hasSearchActivity ? 'compact' : resultsCollapsed ? 'collapsed' : 'expanded'
 
-  // A search that ends with no matches folds down to just the summary line
-  // ("0/N files") rather than leaving a big empty panel open.
-  useEffect(() => {
-    if (!searching && hasSearched && results.length === 0) {
-      setResultsCollapsed(true)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searching])
-
   // Wails resizes the native window instantly, so size changes are animated
   // here in JS (repeated SetSize calls eased over ~220ms) to give the window
   // a smooth grow/shrink instead of a hard jump. Seeded from the window's
