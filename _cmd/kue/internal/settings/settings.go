@@ -42,12 +42,19 @@ type Config struct {
 	// clicked (see internal/opener and services.OpenService). "" means the
 	// OS default (explorer / open / xdg-open).
 	OpenCommand string `json:"openCommand"`
+	// Transparent enables the main window's transparent-glass look. It is
+	// applied purely by the frontend (a data attribute driving CSS; see
+	// App.tsx/MainWindow.tsx): the window itself is always created with
+	// BackgroundTypeTransparent — which can't be changed at runtime — and
+	// an opaque CSS background makes it look solid, so toggling this takes
+	// effect immediately with no restart.
+	Transparent bool `json:"transparent"`
 }
 
 // DefaultConfig returns the Config used when nothing has been saved yet
 // (first run) or persistence is disabled.
 func DefaultConfig() Config {
-	return Config{AlwaysOnTop: true}
+	return Config{AlwaysOnTop: true, Transparent: true}
 }
 
 // Store is the full contents of presets.json. If more search options need to

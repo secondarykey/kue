@@ -5,7 +5,7 @@ import { FiSearch, FiSettings, FiSquare, FiX } from 'react-icons/fi'
 import { OpenService, SearchService, SettingsService } from '../bindings/kue-desktop/services'
 import type { Result } from '../bindings/kue/models'
 import type { ProgressEvent as SearchProgress } from '../bindings/kue-desktop/services/models'
-import type { Preset } from '../bindings/kue-desktop/internal/settings/models'
+import type { Config, Preset } from '../bindings/kue-desktop/internal/settings/models'
 
 // The window starts small enough to show just the search box (see main.go's
 // initial Height) and grows once a search is running or has results.
@@ -32,6 +32,14 @@ function joinPath(root: string, relativePath: string): string {
   const rel = sep === '\\' ? relativePath.replace(/\//g, '\\') : relativePath
   const base = root.endsWith(sep) ? root.slice(0, -1) : root
   return rel ? `${base}${sep}${rel}` : base
+}
+
+// Reflects Config.Transparent onto <html>, which is what style.css keys the
+// transparent-glass look on (see App.tsx, which seeds the attribute before
+// the Config has loaded). The window itself is always created transparent
+// (main.go), so this attribute alone decides how it looks.
+function applyTransparent(cfg: Config | null | undefined) {
+  document.documentElement.dataset.transparent = String(cfg?.transparent ?? true)
 }
 
 function MainWindow() {
@@ -91,6 +99,7 @@ function MainWindow() {
       const next = store.presets ?? []
       setPresets(next)
       setSelectedName((prev) => (next.some((p) => p.name === prev) ? prev : (next[0]?.name ?? '')))
+      applyTransparent(store.config)
     })
     return () => {
       offResult()
@@ -107,6 +116,7 @@ function MainWindow() {
       const next = store.presets ?? []
       setPresets(next)
       setSelectedName(next.some((p) => p.name === store.lastUsed) ? store.lastUsed : (next[0]?.name ?? ''))
+      applyTransparent(store.config)
     }).catch(console.error)
   }, [])
 

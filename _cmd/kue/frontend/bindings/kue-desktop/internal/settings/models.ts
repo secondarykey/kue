@@ -15,6 +15,16 @@ export interface Config {
      * OS default (explorer / open / xdg-open).
      */
     "openCommand": string;
+
+    /**
+     * Transparent enables the main window's transparent-glass look. It is
+     * applied purely by the frontend (a data attribute driving CSS; see
+     * App.tsx/MainWindow.tsx): the window itself is always created with
+     * BackgroundTypeTransparent — which can't be changed at runtime — and
+     * an opaque CSS background makes it look solid, so toggling this takes
+     * effect immediately with no restart.
+     */
+    "transparent": boolean;
 }
 
 /**

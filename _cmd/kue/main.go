@@ -80,11 +80,14 @@ func main() {
 		// window once a search is in progress/has results.
 		Height:    62,
 		Frameless: true,
-		// Fully transparent window background (the settings window stays
-		// opaque). The desktop shows through wherever the page's CSS is
-		// transparent — App.tsx stamps data-window="main" on <html> and
-		// style.css clears the background for that window only.
-		// BackgroundColour is ignored for non-solid background types.
+		// Always created transparent (BackgroundType can't change at
+		// runtime): whether the window actually looks transparent is up to
+		// the CSS driven by Config.Transparent — an opaque page background
+		// makes it indistinguishable from a solid window, so the settings
+		// toggle applies instantly without recreating the window. See
+		// App.tsx (data attributes on <html>) and style.css. The settings
+		// window stays opaque. BackgroundColour is ignored for non-solid
+		// background types.
 		BackgroundType:             application.BackgroundTypeTransparent,
 		DefaultContextMenuDisabled: true,
 		// The default (browser-native) context menu is disabled above, which

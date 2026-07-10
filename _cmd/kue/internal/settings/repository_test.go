@@ -325,8 +325,8 @@ func TestConfigRoundTripsAndWritesCurrentVersion(t *testing.T) {
 	if err := json.Unmarshal(raw, &onDisk); err != nil {
 		t.Fatalf("unmarshal presets.json: %v", err)
 	}
-	if onDisk.Version != 3 {
-		t.Fatalf("expected on-disk version 3, got %d", onDisk.Version)
+	if onDisk.Version != storeVersion {
+		t.Fatalf("expected on-disk version %d, got %d", storeVersion, onDisk.Version)
 	}
 
 	got, err := repo.Load()
@@ -338,5 +338,58 @@ func TestConfigRoundTripsAndWritesCurrentVersion(t *testing.T) {
 	}
 	if got.Config.AlwaysOnTop {
 		t.Fatalf("expected AlwaysOnTop=false to round-trip, got %+v", got.Config)
+	}
+}
+
+// TestLoadMigratesV3Store covers upgrading a presets.json written before
+// Config had a Transparent field (storeVersion 3). The transparent look was
+// unconditional back then, so Load should set Transparent=true while
+// preserving the rest of the stored Config and presets.
+func TestLoadMigratesV3Store(t *testing.T) {
+	repo := newTestRepository(t, "kue-repo-v3-migrate-test")
+
+	// Shape of Config/Store as they existed at storeVersion 3, before the
+	// Transparent field was added. AlwaysOnTop=false and a custom
+	// OpenCommand are deliberately non-default to prove they survive.
+	type configV3 struct {
+		AlwaysOnTop bool   `json:"alwaysOnTop"`
+		OpenCommand string `json:"openCommand"`
+	}
+	type storeV3 struct {
+		Presets  []Preset `json:"presets"`
+		LastUsed string   `json:"lastUsed"`
+		Config   configV3 `json:"config"`
+		Version  int      `json:"version"`
+	}
+	v3 := storeV3{
+		Presets: []Preset{
+			{Name: "source", Directories: []string{`D:\Go\Projects\kue`}, Recursive: true},
+		},
+		LastUsed: "source",
+		Config:   configV3{AlwaysOnTop: false, OpenCommand: "notepad"},
+		Version:  3,
+	}
+	data, err := json.MarshalIndent(v3, "", "  ")
+	if err != nil {
+		t.Fatalf("marshal v3 store: %v", err)
+	}
+	if err := os.WriteFile(repo.path, data, 0644); err != nil {
+		t.Fatalf("write v3 presets.json: %v", err)
+	}
+
+	got, err := repo.Load()
+	if err != nil {
+		t.Fatalf("Load() error: %v", err)
+	}
+	want := Store{
+		Presets: []Preset{
+			{Name: "source", Directories: []string{`D:\Go\Projects\kue`}, Recursive: true},
+		},
+		LastUsed: "source",
+		Config:   Config{AlwaysOnTop: false, OpenCommand: "notepad", Transparent: true},
+		Version:  3,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("v3 migration mismatch: want %+v got %+v", want, got)
 	}
 }

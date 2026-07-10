@@ -24,23 +24,24 @@ html, body {
     color: var(--text);
 }
 
-/* The main window is created with BackgroundTypeTransparent (main.go) and
-   App.tsx stamps data-window="main" on <html>: clear the page background so
-   the desktop shows through between the floating controls. The settings
-   window (data-window="settings") keeps the opaque background above. */
-:root[data-window="main"],
-:root[data-window="main"] body {
+/* Transparent mode (Config.Transparent, toggled in the settings window's
+   General tab): the main window is always *created* transparent (main.go),
+   and these rules — keyed on the data attributes App.tsx/MainWindow.tsx
+   stamp on <html> — decide whether it also *looks* transparent. Without
+   them the opaque background above makes it indistinguishable from a solid
+   window. The settings window (data-window="settings") is always opaque.
+
+   Clearing the page background lets the desktop show through between the
+   floating controls, and overriding --panel turns every surface built on it
+   (search field, buttons, results panel, chips, window menu) into
+   translucent glass. Raise the alpha if text gets hard to read on busy
+   wallpapers — CSS backdrop-filter can't blur the desktop behind a
+   transparent Wails window, so readability comes from this tint alone. */
+:root[data-window="main"][data-transparent="true"],
+:root[data-window="main"][data-transparent="true"] body {
     background: transparent;
 }
-
-/* Main window only: every surface built on --panel (search field, buttons,
-   results panel, chips, window menu) turns translucent so the whole window
-   reads as floating glass rather than opaque slabs over a transparent
-   backdrop. Raise the alpha if text gets hard to read on busy wallpapers —
-   CSS backdrop-filter can't blur the desktop behind a transparent Wails
-   window, so readability comes from this tint alone. The settings window
-   keeps the opaque default. */
-:root[data-window="main"] {
+:root[data-window="main"][data-transparent="true"] {
     --panel: rgba(20, 22, 31, 0.72);
 }
 

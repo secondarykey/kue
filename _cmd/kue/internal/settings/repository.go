@@ -15,7 +15,12 @@ import (
 // v3 added Store.Config (app-wide settings not tied to a preset, starting
 // with AlwaysOnTop). Files at v2 and below never had a Config field, so
 // decodeStore fills it in with DefaultConfig() for those.
-const storeVersion = 3
+//
+// v4 added Config.Transparent. v3 shipped while the main window's
+// transparent look was unconditional, so decodeStore sets Transparent=true
+// on v3 files (preserving their appearance) while keeping the rest of
+// their Config.
+const storeVersion = 4
 
 // Repository loads and saves a Store as JSON under the OS's per-user config
 // directory (e.g. %AppData%\<appName>\presets.json on Windows).
@@ -129,11 +134,23 @@ func decodeStore(data []byte) (Store, error) {
 		return Store{}, err
 	}
 
-	if probe.Version >= 3 {
+	if probe.Version >= 4 {
 		var s Store
 		if err := json.Unmarshal(data, &s); err != nil {
 			return Store{}, err
 		}
+		return s, nil
+	}
+
+	if probe.Version == 3 {
+		// v3 predates Config.Transparent; the transparent look was
+		// unconditional then, so preserve it while keeping the rest of the
+		// stored Config.
+		var s Store
+		if err := json.Unmarshal(data, &s); err != nil {
+			return Store{}, err
+		}
+		s.Config.Transparent = true
 		return s, nil
 	}
 

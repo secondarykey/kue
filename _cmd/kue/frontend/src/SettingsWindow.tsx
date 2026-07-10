@@ -5,7 +5,7 @@ import { FiX } from 'react-icons/fi'
 import { SettingsService } from '../bindings/kue-desktop/services'
 import type { Config, Preset } from '../bindings/kue-desktop/internal/settings/models'
 
-const defaultConfig: Config = { alwaysOnTop: true, openCommand: '' }
+const defaultConfig: Config = { alwaysOnTop: true, openCommand: '', transparent: true }
 
 function emptyPreset(): Preset {
   return {
@@ -225,13 +225,14 @@ function SettingsWindow() {
   }
 
   // Applied optimistically (no Save button for General settings) — reverted
-  // if SaveConfig fails.
-  const handleAlwaysOnTopChange = async (checked: boolean) => {
+  // if SaveConfig fails. Shared by the Window checkboxes.
+  const saveConfigPatch = async (patch: Partial<Config>) => {
     const previous = config
+    const next = { ...config, ...patch }
     setConfigError('')
-    setConfig({ ...config, alwaysOnTop: checked })
+    setConfig(next)
     try {
-      await SettingsService.SaveConfig({ ...config, alwaysOnTop: checked })
+      await SettingsService.SaveConfig(next)
     } catch (err) {
       setConfig(previous)
       setConfigError(String(err))
@@ -319,10 +320,22 @@ function SettingsWindow() {
               <input
                 type="checkbox"
                 checked={config.alwaysOnTop}
-                onChange={(e) => handleAlwaysOnTopChange(e.target.checked)}
+                onChange={(e) => saveConfigPatch({ alwaysOnTop: e.target.checked })}
               />
               Always on top
             </label>
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={config.transparent}
+                onChange={(e) => saveConfigPatch({ transparent: e.target.checked })}
+              />
+              Transparent mode
+            </label>
+            <p className="settings-hint">
+              Glass look for the main window: the window background and control surfaces let the desktop show
+              through. Applies immediately.
+            </p>
           </div>
           <div className="settings-section">
             <span className="settings-section-title">Files</span>
