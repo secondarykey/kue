@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
-import { Events, Window as WailsWindow } from '@wailsio/runtime'
-import { FiSearch, FiSettings, FiSquare, FiX } from 'react-icons/fi'
+import { Clipboard, Events, Window as WailsWindow } from '@wailsio/runtime'
+import { FiCheck, FiCopy, FiSearch, FiSettings, FiSquare, FiX } from 'react-icons/fi'
 import { OpenService, SearchService, SettingsService } from '../bindings/kue-desktop/services'
 import type { Result } from '../bindings/kue/models'
 import type { ProgressEvent as SearchProgress } from '../bindings/kue-desktop/services/models'
@@ -363,6 +363,20 @@ function MainWindow() {
     OpenService.OpenResult(root, relativePath).catch((err) => setError(String(err)))
   }
 
+  // Which result's path was just copied; its copy icon shows a checkmark for
+  // a moment as feedback.
+  const [copiedKey, setCopiedKey] = useState<string | null>(null)
+  const copiedTimerRef = useRef<number | undefined>(undefined)
+
+  const copyPath = (e: MouseEvent, key: string, fullPath: string) => {
+    e.stopPropagation()
+    Clipboard.SetText(fullPath).then(() => {
+      setCopiedKey(key)
+      window.clearTimeout(copiedTimerRef.current)
+      copiedTimerRef.current = window.setTimeout(() => setCopiedKey(null), 1200)
+    }).catch((err) => setError(String(err)))
+  }
+
   return (
     <main className="app">
       <div className="search-form">
@@ -477,7 +491,7 @@ function MainWindow() {
             return (
               <div className="result" key={key}>
                 <div className="result-header" onClick={() => toggleExpanded(key)}>
-                  <span className="result-caret">{isOpen ? '▾' : '▸'}</span>
+                  <span className={`result-caret results-summary-caret${isOpen ? ' is-open' : ''}`}>&gt;</span>
                   <button
                     type="button"
                     className="result-path"
@@ -488,6 +502,15 @@ function MainWindow() {
                   </button>
                   {r.binary && <span className="badge">binary</span>}
                   <span className="result-count">{lineCount}</span>
+                  <button
+                    type="button"
+                    className="result-copy"
+                    onClick={(e) => copyPath(e, key, fullPath)}
+                    aria-label="Copy full path"
+                    title="Copy full path"
+                  >
+                    {copiedKey === key ? <FiCheck /> : <FiCopy />}
+                  </button>
                 </div>
                 {isOpen && r.lines?.map((line, i) => line && (
                   <div className="result-line" key={i}>
