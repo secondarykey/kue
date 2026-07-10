@@ -184,7 +184,9 @@ body {
 }
 .icon-btn--stacked {
     flex: 1;
-    padding: 0 14px;
+    /* ~half the input height per button, so 8px side padding keeps the
+       16px icon in a roughly square hit area */
+    padding: 0 8px;
     font-size: 16px;
 }
 
