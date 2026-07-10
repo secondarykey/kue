@@ -5,7 +5,7 @@ import { FiX } from 'react-icons/fi'
 import { SettingsService } from '../bindings/kue-desktop/services'
 import type { Config, Preset } from '../bindings/kue-desktop/internal/settings/models'
 
-const defaultConfig: Config = { alwaysOnTop: true }
+const defaultConfig: Config = { alwaysOnTop: true, openCommand: '' }
 
 function emptyPreset(): Preset {
   return {
@@ -118,6 +118,10 @@ function SettingsWindow() {
 
   const [config, setConfig] = useState<Config>(defaultConfig)
   const [configError, setConfigError] = useState('')
+  // Open command is edited as free text and only saved on blur/Enter (not on
+  // every keystroke); kept as separate draft state so it can diverge from
+  // config.openCommand while being typed.
+  const [openCommandDraft, setOpenCommandDraft] = useState('')
 
   const loadPreset = (p: Preset | null) => {
     setFormError('')
@@ -137,16 +141,21 @@ function SettingsWindow() {
       const next = store.presets ?? []
       setPresets(next)
       loadPreset(next.find((p) => p.name === store.lastUsed) ?? next[0] ?? null)
-      setConfig(store.config ?? defaultConfig)
+      const loadedConfig = store.config ?? defaultConfig
+      setConfig(loadedConfig)
+      setOpenCommandDraft(loadedConfig.openCommand ?? '')
     }).catch(console.error)
   }, [])
 
   // Other windows (or this one, after Save/Delete/SaveConfig) can change the
-  // preset list or Config; keep both in sync.
+  // preset list or Config; keep both in sync. Editing conflicts (this
+  // window's draft vs. a concurrent edit elsewhere) aren't a concern here.
   useEffect(() => {
     const off = Events.On('settings:changed', (ev) => {
       setPresets(ev.data.presets ?? [])
-      setConfig(ev.data.config ?? defaultConfig)
+      const nextConfig = ev.data.config ?? defaultConfig
+      setConfig(nextConfig)
+      setOpenCommandDraft(nextConfig.openCommand ?? '')
     })
     return off
   }, [])
@@ -229,6 +238,27 @@ function SettingsWindow() {
     }
   }
 
+  // Saved on blur/Enter rather than per-keystroke; a no-op if the trimmed
+  // value hasn't actually changed. Reverts the draft to the last-saved value
+  // if SaveConfig fails.
+  const commitOpenCommand = async () => {
+    const value = openCommandDraft.trim()
+    if (value === config.openCommand) {
+      setOpenCommandDraft(value)
+      return
+    }
+    setConfigError('')
+    const previous = config
+    setConfig({ ...config, openCommand: value })
+    try {
+      await SettingsService.SaveConfig({ ...config, openCommand: value })
+    } catch (err) {
+      setConfig(previous)
+      setOpenCommandDraft(previous.openCommand)
+      setConfigError(String(err))
+    }
+  }
+
   const handleDelete = async () => {
     if (originalName === null) {
       return
@@ -293,6 +323,25 @@ function SettingsWindow() {
               />
               Always on top
             </label>
+          </div>
+          <div className="settings-section">
+            <span className="settings-section-title">Files</span>
+            <label className="settings-label">
+              Open command
+              <input
+                className="field"
+                type="text"
+                value={openCommandDraft}
+                onChange={(e) => setOpenCommandDraft(e.target.value)}
+                onBlur={commitOpenCommand}
+                onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
+                placeholder="explorer / open / xdg-open (OS default)"
+              />
+            </label>
+            <p className="settings-hint">
+              Blank = OS default. Quote a program path containing spaces. The file's full path is appended as the
+              last argument.
+            </p>
           </div>
           {configError && <p className="error">{configError}</p>}
         </div>

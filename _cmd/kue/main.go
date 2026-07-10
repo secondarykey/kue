@@ -61,6 +61,7 @@ func main() {
 		Services: []application.Service{
 			application.NewService(services.NewSearchService()),
 			application.NewService(settingsSvc),
+			application.NewService(services.NewOpenService(repo)),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

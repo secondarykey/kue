@@ -285,12 +285,27 @@ body {
     font-size: 11px;
 }
 
+/* .result-path is a <button> (not a <span>) so it can be clicked
+   independently of .result-header's expand/collapse toggle, opening the
+   file via OpenService.OpenResult; reset button chrome and restyle as a
+   link so it still reads as plain text at rest. */
 .result-path {
     flex: 1;
     min-width: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    padding: 0;
     font-weight: 700;
     font-size: 13px;
     word-break: break-all;
+    cursor: pointer;
+}
+.result-path:hover {
+    color: var(--accent-2);
+    text-decoration: underline;
 }
 
 .result-count {

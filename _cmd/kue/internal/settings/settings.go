@@ -38,6 +38,10 @@ type Preset struct {
 // per-preset in the future, add fields to Preset instead.
 type Config struct {
 	AlwaysOnTop bool `json:"alwaysOnTop"`
+	// OpenCommand is the program used to open a search result's file when
+	// clicked (see internal/opener and services.OpenService). "" means the
+	// OS default (explorer / open / xdg-open).
+	OpenCommand string `json:"openCommand"`
 }
 
 // DefaultConfig returns the Config used when nothing has been saved yet

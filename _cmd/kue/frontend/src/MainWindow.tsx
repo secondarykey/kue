@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import { Events, Window as WailsWindow } from '@wailsio/runtime'
 import { FiSearch, FiSettings, FiSquare, FiX } from 'react-icons/fi'
-import { SearchService, SettingsService } from '../bindings/kue-desktop/services'
+import { OpenService, SearchService, SettingsService } from '../bindings/kue-desktop/services'
 import type { Result } from '../bindings/kue/models'
 import type { ProgressEvent as SearchProgress } from '../bindings/kue-desktop/services/models'
 import type { Preset } from '../bindings/kue-desktop/internal/settings/models'
@@ -16,6 +16,19 @@ const RESIZE_ANIMATION_MS = 220
 // How many result files are rendered at once; scrolling to the bottom of the
 // list reveals the next page (see the IntersectionObserver effect below).
 const RESULT_PAGE_SIZE = 100
+
+// joinPath builds the full OS path a result came from, for display and for
+// OpenService.OpenResult. root is always an absolute OS path (see kue's
+// Directories(), which resolves each entry via filepath.Abs); relativePath
+// is always "/"-separated (fs.FS-style). If root looks like a Windows path
+// (contains a backslash), the join uses "\" so the displayed path matches
+// what Explorer would show; otherwise it uses "/".
+function joinPath(root: string, relativePath: string): string {
+  const sep = root.includes('\\') ? '\\' : '/'
+  const rel = sep === '\\' ? relativePath.replace(/\//g, '\\') : relativePath
+  const base = root.endsWith(sep) ? root.slice(0, -1) : root
+  return rel ? `${base}${sep}${rel}` : base
+}
 
 function MainWindow() {
   const [words, setWords] = useState('')
@@ -242,6 +255,11 @@ function MainWindow() {
 
   const totalMatches = results.reduce((sum, r) => sum + (r.lines?.length ?? 0), 0)
 
+  const openResult = (e: MouseEvent, root: string, relativePath: string) => {
+    e.stopPropagation()
+    OpenService.OpenResult(root, relativePath).catch((err) => setError(String(err)))
+  }
+
   return (
     <main className="app" onContextMenu={openWindowMenu}>
       <div className="search-form">
@@ -325,14 +343,22 @@ function MainWindow() {
             const key = r.root + '/' + r.path
             const isOpen = expanded.has(key)
             const lineCount = r.lines?.length ?? 0
+            const fullPath = joinPath(r.root, r.relativePath)
             return (
               <div className="result" key={key}>
-                <button className="result-header" onClick={() => toggleExpanded(key)}>
+                <div className="result-header" onClick={() => toggleExpanded(key)}>
                   <span className="result-caret">{isOpen ? '▾' : '▸'}</span>
-                  <span className="result-path">{r.relativePath}</span>
+                  <button
+                    type="button"
+                    className="result-path"
+                    onClick={(e) => openResult(e, r.root, r.relativePath)}
+                    title={fullPath}
+                  >
+                    {fullPath}
+                  </button>
                   {r.binary && <span className="badge">binary</span>}
                   <span className="result-count">{lineCount}</span>
-                </button>
+                </div>
                 {isOpen && r.lines?.map((line, i) => line && (
                   <div className="result-line" key={i}>
                     <span className="line-pos">{line.row}:{line.col}</span>

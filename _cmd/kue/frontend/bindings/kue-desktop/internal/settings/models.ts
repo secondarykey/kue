@@ -8,6 +8,13 @@
  */
 export interface Config {
     "alwaysOnTop": boolean;
+
+    /**
+     * OpenCommand is the program used to open a search result's file when
+     * clicked (see internal/opener and services.OpenService). "" means the
+     * OS default (explorer / open / xdg-open).
+     */
+    "openCommand": string;
 }
 
 /**
