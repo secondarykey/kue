@@ -26,10 +26,10 @@ const WINDOW_SIZES: Record<SizeMode, { width: number; compact: number }> = {
 // The results list is rendered at the same (smallest) text size in every
 // mode, so the expanded height doesn't scale with it.
 const EXPANDED_WINDOW_HEIGHT = 760
-// Extra height for the collapsed-results state: the .app gap (0.9rem) plus
+// Extra height for the collapsed-results state: the .app gap (0.5rem) plus
 // the plain-text results-summary line (~16px), rounded up — the window is
 // transparent, so a px of slack at the bottom is invisible.
-const COLLAPSED_RESULTS_EXTRA = 32
+const COLLAPSED_RESULTS_EXTRA = 26
 const RESIZE_ANIMATION_MS = 220
 // How many result files are rendered at once; scrolling to the bottom of the
 // list reveals the next page (see the IntersectionObserver effect below).

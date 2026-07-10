@@ -119,7 +119,7 @@ body {
        between controls). The compact window height in MainWindow.tsx /
        main.go assumes zero vertical padding here. */
     padding: 0 0 0 var(--app-pad-left);
-    gap: 0.9rem;
+    gap: 0.5rem;
 }
 
 .search-form {
@@ -380,6 +380,8 @@ body {
     border: 1px solid var(--glass-border);
     border-radius: var(--radius);
     padding: 0.6rem 0.8rem;
+    /* cancels .app's flex gap so the list sits flush under the summary line */
+    margin-top: -0.5rem;
 }
 
 /* Clickable plain-text line between the search row and the result list:
