@@ -87,7 +87,10 @@ html, body {
     --btn-icon-width: 36px;
     --btn-icon-sm-font: 13px;
     --btn-icon-sm-width: 28px;
-    --stack-font: 11px;
+    /* the close/settings buttons sit side by side in small mode (see
+       .icon-btn-stack below), so each gets the full row height and the
+       icon doesn't need to shrink as far as a half-height stack would */
+    --stack-font: 13px;
     --app-pad-left: 1.5rem;
 }
 
@@ -260,6 +263,12 @@ body {
     display: flex;
     flex-direction: column;
     gap: 4px;
+}
+/* In small mode the row is only ~32px tall, leaving a half-height stacked
+   button too small to hit comfortably — lay the two buttons side by side
+   at full height instead. */
+:root[data-window="main"][data-size="small"] .icon-btn-stack {
+    flex-direction: row;
 }
 .icon-btn--stacked {
     flex: 1;
