@@ -37,16 +37,30 @@ func main() {
 	repo, err := settings.NewRepository("kue")
 	if err != nil {
 		// Non-fatal: SettingsService just won't remember search presets
-		// between runs.
+		// (or app-wide Config) between runs.
 		slog.Warn("failed to open settings repository; search presets will not be remembered", "error", err)
 	}
+
+	// cfg seeds the main window's AlwaysOnTop; SettingsService.currentConfig
+	// duplicates this same "repo nil or Load fails -> DefaultConfig()"
+	// fallback for its own use (e.g. the settings window and SaveConfig).
+	cfg := settings.DefaultConfig()
+	if repo != nil {
+		if stored, err := repo.Load(); err == nil {
+			cfg = stored.Config
+		} else {
+			slog.Warn("failed to load settings; using default Config", "error", err)
+		}
+	}
+
+	settingsSvc := services.NewSettingsService(repo)
 
 	app := application.New(application.Options{
 		Name:        "kue",
 		Description: "Search files with the kue library",
 		Services: []application.Service{
 			application.NewService(services.NewSearchService()),
-			application.NewService(services.NewSettingsService(repo)),
+			application.NewService(settingsSvc),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -56,10 +70,10 @@ func main() {
 		},
 	})
 
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
+	mainWin := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:       "kue",
 		Width:       1000,
-		AlwaysOnTop: true,
+		AlwaysOnTop: cfg.AlwaysOnTop,
 		// Starts small enough to show just the search box; the frontend grows
 		// the window (see App.tsx's windowExpanded effect) once the Settings
 		// panel is opened or a search is in progress/has results.
@@ -78,6 +92,7 @@ func main() {
 		BackgroundColour: application.NewRGB(6, 7, 15),
 		URL:              "/",
 	})
+	settingsSvc.SetMainWindow(mainWin)
 
 	if err := app.Run(); err != nil {
 		log.Fatal(err)

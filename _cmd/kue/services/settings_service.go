@@ -16,16 +16,17 @@ import (
 // (main or settings) can refresh its preset list.
 const EventSettingsChanged = "settings:changed"
 
-// SettingsService manages named search presets and the settings window used
-// to edit them. It is the only place besides SearchService allowed to import
-// both the kue-desktop settings package and Wails-specific code, per the
-// "Wails dependency stays in _cmd/" convention.
+// SettingsService manages named search presets, app-wide Config, and the
+// settings window used to edit them. It is the only place besides
+// SearchService allowed to import both the kue-desktop settings package and
+// Wails-specific code, per the "Wails dependency stays in _cmd/" convention.
 type SettingsService struct {
-	mu  sync.Mutex
-	win *application.WebviewWindow // open settings window, nil if not open
+	mu      sync.Mutex
+	win     *application.WebviewWindow // open settings window, nil if not open
+	mainWin *application.WebviewWindow // the app's main window, set via SetMainWindow
 
-	// repo persists presets between runs. May be nil (persistence disabled)
-	// if the repository couldn't be created; see main.go.
+	// repo persists presets and Config between runs. May be nil (persistence
+	// disabled) if the repository couldn't be created; see main.go.
 	repo *settings.Repository
 }
 
@@ -33,14 +34,72 @@ func NewSettingsService(repo *settings.Repository) *SettingsService {
 	return &SettingsService{repo: repo}
 }
 
-// Store returns the persisted presets and last-used preset name, or a zero
-// Store if persistence is disabled or nothing has been saved yet. Intended
-// for the frontend to call once on startup.
+// SetMainWindow records the app's main window so SaveConfig can apply
+// Config changes (e.g. AlwaysOnTop) to it immediately. Called once from
+// main.go after the main window is created (the window doesn't exist yet
+// when NewSettingsService runs, since Services are registered before
+// Window.NewWithOptions is called).
+func (s *SettingsService) SetMainWindow(win *application.WebviewWindow) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.mainWin = win
+}
+
+// currentConfig returns the persisted Config, or settings.DefaultConfig() if
+// persistence is disabled or nothing has been saved yet. It only reads the
+// immutable repo (never s.mu-protected state), so it's safe to call with or
+// without s.mu held — OpenWindow calls it while holding the lock.
+func (s *SettingsService) currentConfig() settings.Config {
+	if s.repo == nil {
+		return settings.DefaultConfig()
+	}
+	store, err := s.repo.Load()
+	if err != nil {
+		return settings.DefaultConfig()
+	}
+	return store.Config
+}
+
+// Store returns the persisted presets, last-used preset name, and app-wide
+// Config. If persistence is disabled or nothing has been saved yet, Presets
+// is empty and Config is settings.DefaultConfig() (never a zero-value
+// Config, which would look like AlwaysOnTop is off). Intended for the
+// frontend to call once on startup.
 func (s *SettingsService) Store() (settings.Store, error) {
 	if s.repo == nil {
-		return settings.Store{}, nil
+		return settings.Store{Config: settings.DefaultConfig()}, nil
 	}
 	return s.repo.Load()
+}
+
+// SaveConfig updates the app-wide Config: it applies AlwaysOnTop to the main
+// window and the settings window (if open) immediately, then persists the
+// change. Persistence is skipped (but the live window update still happens)
+// if persistence is disabled.
+func (s *SettingsService) SaveConfig(cfg settings.Config) error {
+	s.mu.Lock()
+	if s.mainWin != nil {
+		s.mainWin.SetAlwaysOnTop(cfg.AlwaysOnTop)
+	}
+	if s.win != nil {
+		s.win.SetAlwaysOnTop(cfg.AlwaysOnTop)
+	}
+	s.mu.Unlock()
+
+	if s.repo == nil {
+		return nil
+	}
+
+	store, err := s.repo.Load()
+	if err != nil {
+		return err
+	}
+	store.Config = cfg
+	if err := s.repo.Save(store); err != nil {
+		return err
+	}
+	s.emitChanged(store)
+	return nil
 }
 
 // SavePreset adds or updates a preset and persists the result.
@@ -180,10 +239,13 @@ func (s *SettingsService) OpenWindow() {
 	}
 
 	win := application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:                      "kue settings",
-		Width:                      640,
-		Height:                     560,
-		AlwaysOnTop:                true, // the main window is AlwaysOnTop; without this the settings window can end up hidden behind it
+		Title:  "kue settings",
+		Width:  640,
+		Height: 560,
+		// Follows the main window's AlwaysOnTop setting; otherwise, if the
+		// main window is on top, the settings window could end up hidden
+		// behind it.
+		AlwaysOnTop:                s.currentConfig().AlwaysOnTop,
 		Frameless:                  true,
 		DefaultContextMenuDisabled: true,
 		DevToolsEnabled:            true,

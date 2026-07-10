@@ -33,8 +33,8 @@ func TestRepositoryRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() (before save) error: %v", err)
 	}
-	if !reflect.DeepEqual(before, Store{}) {
-		t.Fatalf("expected zero Store before any save, got %+v", before)
+	if !reflect.DeepEqual(before, Store{Config: DefaultConfig()}) {
+		t.Fatalf("expected zero Store (with default Config) before any save, got %+v", before)
 	}
 
 	want := Store{
@@ -63,6 +63,7 @@ func TestRepositoryRoundTrip(t *testing.T) {
 			},
 		},
 		LastUsed: "images",
+		Config:   Config{AlwaysOnTop: false},
 	}
 	if err := repo.Save(want); err != nil {
 		t.Fatalf("Save() error: %v", err)
@@ -101,8 +102,12 @@ func TestLoadReturnsZeroStoreWhenNothingSaved(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() error: %v", err)
 	}
-	if !reflect.DeepEqual(got, Store{}) {
-		t.Fatalf("expected zero Store, got %+v", got)
+	want := Store{Config: DefaultConfig()}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("expected zero Store with default Config, got %+v", got)
+	}
+	if !got.Config.AlwaysOnTop {
+		t.Fatalf("expected DefaultConfig().AlwaysOnTop to be true on first run, got %+v", got.Config)
 	}
 }
 
@@ -132,6 +137,7 @@ func TestLoadMigratesLegacyLastSearch(t *testing.T) {
 			},
 		},
 		LastUsed: "default",
+		Config:   DefaultConfig(),
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("migration mismatch: want %+v got %+v", want, got)
@@ -220,6 +226,7 @@ func TestLoadMigratesV1Presets(t *testing.T) {
 			},
 		},
 		LastUsed: "images",
+		Config:   DefaultConfig(),
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("v1 migration mismatch: want %+v got %+v", want, got)
@@ -239,5 +246,97 @@ func TestLoadMigratesV1Presets(t *testing.T) {
 	}
 	if onDisk.Version != 0 {
 		t.Fatalf("expected Load not to rewrite presets.json, but on-disk version is now %d", onDisk.Version)
+	}
+}
+
+// TestLoadMigratesV2Store covers upgrading an existing presets.json written
+// before Store had a Config field (storeVersion 2, the schema this package
+// shipped with immediately before AlwaysOnTop became configurable). v2
+// always behaved as if AlwaysOnTop were true, so Load should fill in
+// DefaultConfig() while preserving the presets untouched.
+func TestLoadMigratesV2Store(t *testing.T) {
+	repo := newTestRepository(t, "kue-repo-v2-migrate-test")
+
+	// Shape of Store as it existed at storeVersion 2, before the Config
+	// field was added.
+	type storeV2 struct {
+		Presets  []Preset `json:"presets"`
+		LastUsed string   `json:"lastUsed"`
+		Version  int      `json:"version"`
+	}
+	v2 := storeV2{
+		Presets: []Preset{
+			{Name: "source", Directories: []string{`D:\Go\Projects\kue`}, Recursive: true},
+		},
+		LastUsed: "source",
+		Version:  2,
+	}
+	data, err := json.MarshalIndent(v2, "", "  ")
+	if err != nil {
+		t.Fatalf("marshal v2 store: %v", err)
+	}
+	if err := os.WriteFile(repo.path, data, 0644); err != nil {
+		t.Fatalf("write v2 presets.json: %v", err)
+	}
+
+	got, err := repo.Load()
+	if err != nil {
+		t.Fatalf("Load() error: %v", err)
+	}
+	want := Store{
+		Presets: []Preset{
+			{Name: "source", Directories: []string{`D:\Go\Projects\kue`}, Recursive: true},
+		},
+		LastUsed: "source",
+		Config:   DefaultConfig(),
+		Version:  2,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("v2 migration mismatch: want %+v got %+v", want, got)
+	}
+	if !got.Config.AlwaysOnTop {
+		t.Fatalf("expected v2 store to migrate to AlwaysOnTop=true, got %+v", got.Config)
+	}
+}
+
+// TestConfigRoundTripsAndWritesCurrentVersion covers saving a non-default
+// Config and reading it back, and confirms Save always stamps the current
+// (v3+) on-disk version.
+func TestConfigRoundTripsAndWritesCurrentVersion(t *testing.T) {
+	repo := newTestRepository(t, "kue-repo-config-roundtrip-test")
+
+	want := Store{
+		Presets:  []Preset{{Name: "source", Directories: []string{`D:\Go\Projects\kue`}, Recursive: true}},
+		LastUsed: "source",
+		Config:   Config{AlwaysOnTop: false},
+	}
+	if err := repo.Save(want); err != nil {
+		t.Fatalf("Save() error: %v", err)
+	}
+	want.Version = storeVersion
+
+	raw, err := os.ReadFile(repo.path)
+	if err != nil {
+		t.Fatalf("read presets.json: %v", err)
+	}
+	var onDisk struct {
+		Version int `json:"version"`
+	}
+	if err := json.Unmarshal(raw, &onDisk); err != nil {
+		t.Fatalf("unmarshal presets.json: %v", err)
+	}
+	if onDisk.Version != 3 {
+		t.Fatalf("expected on-disk version 3, got %d", onDisk.Version)
+	}
+
+	got, err := repo.Load()
+	if err != nil {
+		t.Fatalf("Load() error: %v", err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("round-trip mismatch: want %+v got %+v", want, got)
+	}
+	if got.Config.AlwaysOnTop {
+		t.Fatalf("expected AlwaysOnTop=false to round-trip, got %+v", got.Config)
 	}
 }

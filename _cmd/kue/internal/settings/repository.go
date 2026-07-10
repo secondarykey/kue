@@ -11,7 +11,11 @@ import (
 // expected (or migrated from) by Load. Bump this and add a migration branch
 // in Load whenever Preset's fields change in a way that breaks decoding an
 // older presets.json.
-const storeVersion = 2
+//
+// v3 added Store.Config (app-wide settings not tied to a preset, starting
+// with AlwaysOnTop). Files at v2 and below never had a Config field, so
+// decodeStore fills it in with DefaultConfig() for those.
+const storeVersion = 3
 
 // Repository loads and saves a Store as JSON under the OS's per-user config
 // directory (e.g. %AppData%\<appName>\presets.json on Windows).
@@ -63,6 +67,10 @@ type storeV1 struct {
 // lastsearch.json or an unversioned v1 presets.json); the migrated Store is
 // only persisted once the caller calls Save, which always writes the
 // current version.
+//
+// Invariant: Load always returns a Store whose Config is fully populated
+// (DefaultConfig() if nothing on disk said otherwise) — callers never need
+// to special-case a zero-value Config themselves.
 func (r *Repository) Load() (Store, error) {
 	data, err := os.ReadFile(r.path)
 	if err == nil {
@@ -75,7 +83,7 @@ func (r *Repository) Load() (Store, error) {
 	// presets.json doesn't exist yet: try migrating the legacy file.
 	legacy, err := os.ReadFile(r.legacyPath)
 	if os.IsNotExist(err) {
-		return Store{}, nil
+		return Store{Config: DefaultConfig()}, nil
 	}
 	if err != nil {
 		return Store{}, err
@@ -85,7 +93,7 @@ func (r *Repository) Load() (Store, error) {
 		return Store{}, err
 	}
 	if strings.TrimSpace(last.Directory) == "" {
-		return Store{}, nil
+		return Store{Config: DefaultConfig()}, nil
 	}
 	return Store{
 		Presets: []Preset{{
@@ -95,6 +103,7 @@ func (r *Repository) Load() (Store, error) {
 			Recursive:   true,
 		}},
 		LastUsed: "default",
+		Config:   DefaultConfig(),
 	}, nil
 }
 
@@ -111,7 +120,7 @@ func splitFields(s string) []string {
 }
 
 // decodeStore decodes presets.json's contents, migrating from the
-// unversioned v1 schema if needed.
+// unversioned v1 schema or the pre-Config v2 schema if needed.
 func decodeStore(data []byte) (Store, error) {
 	var probe struct {
 		Version int `json:"version"`
@@ -120,11 +129,21 @@ func decodeStore(data []byte) (Store, error) {
 		return Store{}, err
 	}
 
-	if probe.Version >= 2 {
+	if probe.Version >= 3 {
 		var s Store
 		if err := json.Unmarshal(data, &s); err != nil {
 			return Store{}, err
 		}
+		return s, nil
+	}
+
+	if probe.Version == 2 {
+		// v2 predates Config; it always behaved as if AlwaysOnTop were true.
+		var s Store
+		if err := json.Unmarshal(data, &s); err != nil {
+			return Store{}, err
+		}
+		s.Config = DefaultConfig()
 		return s, nil
 	}
 
@@ -150,7 +169,7 @@ func decodeStore(data []byte) (Store, error) {
 			FileNameOnly: p.FileNameOnly,
 		})
 	}
-	return Store{Presets: presets, LastUsed: v1.LastUsed}, nil
+	return Store{Presets: presets, LastUsed: v1.LastUsed, Config: DefaultConfig()}, nil
 }
 
 func (r *Repository) Save(s Store) error {

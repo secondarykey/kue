@@ -33,12 +33,27 @@ type Preset struct {
 	ThreadSize   int    `json:"threadSize"`   // 0 = kue's default (GOMAXPROCS/2)
 }
 
+// Config holds app-wide settings that don't belong to any single preset
+// (e.g. window behavior). If more search options need to be remembered
+// per-preset in the future, add fields to Preset instead.
+type Config struct {
+	AlwaysOnTop bool `json:"alwaysOnTop"`
+}
+
+// DefaultConfig returns the Config used when nothing has been saved yet
+// (first run) or persistence is disabled.
+func DefaultConfig() Config {
+	return Config{AlwaysOnTop: true}
+}
+
 // Store is the full contents of presets.json. If more search options need to
 // be remembered per-preset in the future, add fields to Preset rather than
-// here.
+// here; app-wide (non-preset) settings belong on Config instead.
 type Store struct {
 	Presets  []Preset `json:"presets"`
 	LastUsed string   `json:"lastUsed"` // name of the last-selected preset
+	// Config holds app-wide settings that aren't tied to any one preset.
+	Config Config `json:"config"`
 	// Version is the on-disk schema version, written by Repository.Save and
 	// used by Repository.Load to detect and migrate older formats. See
 	// Repository for the migration from unversioned (v1) presets.json files.

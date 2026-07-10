@@ -3,7 +3,9 @@ import type { KeyboardEvent } from 'react'
 import { Dialogs, Events, Window as WailsWindow } from '@wailsio/runtime'
 import { FiX } from 'react-icons/fi'
 import { SettingsService } from '../bindings/kue-desktop/services'
-import type { Preset } from '../bindings/kue-desktop/internal/settings/models'
+import type { Config, Preset } from '../bindings/kue-desktop/internal/settings/models'
+
+const defaultConfig: Config = { alwaysOnTop: true }
 
 function emptyPreset(): Preset {
   return {
@@ -103,6 +105,8 @@ function ListEditor({
 // lists saved presets and lets the user create, edit, rename, and delete
 // them.
 function SettingsWindow() {
+  const [tab, setTab] = useState<'presets' | 'general'>('presets')
+
   const [presets, setPresets] = useState<Preset[]>([])
   // Name of the preset currently loaded into the form, or null while
   // composing a brand-new (not yet saved) preset. Kept separate from
@@ -111,6 +115,9 @@ function SettingsWindow() {
   const [originalName, setOriginalName] = useState<string | null>(null)
   const [form, setForm] = useState<Preset>(emptyPreset())
   const [formError, setFormError] = useState('')
+
+  const [config, setConfig] = useState<Config>(defaultConfig)
+  const [configError, setConfigError] = useState('')
 
   const loadPreset = (p: Preset | null) => {
     setFormError('')
@@ -130,14 +137,16 @@ function SettingsWindow() {
       const next = store.presets ?? []
       setPresets(next)
       loadPreset(next.find((p) => p.name === store.lastUsed) ?? next[0] ?? null)
+      setConfig(store.config ?? defaultConfig)
     }).catch(console.error)
   }, [])
 
-  // Other windows (or this one, after Save/Delete) can change the preset
-  // list; keep it in sync.
+  // Other windows (or this one, after Save/Delete/SaveConfig) can change the
+  // preset list or Config; keep both in sync.
   useEffect(() => {
     const off = Events.On('settings:changed', (ev) => {
       setPresets(ev.data.presets ?? [])
+      setConfig(ev.data.config ?? defaultConfig)
     })
     return off
   }, [])
@@ -206,6 +215,20 @@ function SettingsWindow() {
     }
   }
 
+  // Applied optimistically (no Save button for General settings) — reverted
+  // if SaveConfig fails.
+  const handleAlwaysOnTopChange = async (checked: boolean) => {
+    const previous = config
+    setConfigError('')
+    setConfig({ ...config, alwaysOnTop: checked })
+    try {
+      await SettingsService.SaveConfig({ ...config, alwaysOnTop: checked })
+    } catch (err) {
+      setConfig(previous)
+      setConfigError(String(err))
+    }
+  }
+
   const handleDelete = async () => {
     if (originalName === null) {
       return
@@ -232,7 +255,22 @@ function SettingsWindow() {
   return (
     <div className="settings-window">
       <div className="settings-titlebar">
-        <span className="settings-title">Presets</span>
+        <div className="settings-tabs">
+          <button
+            type="button"
+            className={`settings-tab${tab === 'presets' ? ' is-active' : ''}`}
+            onClick={() => setTab('presets')}
+          >
+            Presets
+          </button>
+          <button
+            type="button"
+            className={`settings-tab${tab === 'general' ? ' is-active' : ''}`}
+            onClick={() => setTab('general')}
+          >
+            General
+          </button>
+        </div>
         <button
           className="settings-close-btn"
           onClick={() => WailsWindow.Close()}
@@ -243,7 +281,24 @@ function SettingsWindow() {
         </button>
       </div>
 
-      <div className="settings-body">
+      {tab === 'general' && (
+        <div className="settings-general">
+          <div className="settings-section">
+            <span className="settings-section-title">Window</span>
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={config.alwaysOnTop}
+                onChange={(e) => handleAlwaysOnTopChange(e.target.checked)}
+              />
+              Always on top
+            </label>
+          </div>
+          {configError && <p className="error">{configError}</p>}
+        </div>
+      )}
+
+      <div className={`settings-body${tab === 'presets' ? '' : ' is-hidden'}`}>
         <div className="settings-list">
           <button type="button" className="settings-new-btn" onClick={() => loadPreset(null)}>+ New</button>
           <div className="settings-list-items">

@@ -31,7 +31,7 @@ body {
 #root { display: contents; }
 
 .field, .field-btn, .icon-btn, .checkbox, .result, .window-menu,
-.settings-close-btn, .settings-list-item, .settings-new-btn {
+.settings-close-btn, .settings-list-item, .settings-new-btn, .settings-tab {
     --wails-draggable: no-drag;
 }
 
@@ -362,6 +362,34 @@ body {
     text-transform: uppercase;
 }
 
+/* Titlebar tabs (Presets / General) replacing the old static title. */
+.settings-tabs {
+    display: flex;
+    gap: 2px;
+}
+
+.settings-tab {
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    cursor: pointer;
+}
+.settings-tab:hover {
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.06);
+}
+.settings-tab.is-active {
+    color: var(--text);
+    background: var(--panel);
+}
+
 .settings-close-btn {
     display: flex;
     align-items: center;
@@ -384,6 +412,25 @@ body {
     min-height: 0;
     display: flex;
     gap: 0;
+}
+.settings-body.is-hidden {
+    display: none;
+}
+
+/* General tab (app-wide Config, e.g. AlwaysOnTop) — reuses .settings-section
+   for consistency with the Presets form's sections. */
+.settings-general {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    padding: 0.9rem 1rem;
+    overflow-y: auto;
+}
+.settings-general .settings-section {
+    border-top: none;
+    padding-top: 0;
 }
 
 .settings-list {
