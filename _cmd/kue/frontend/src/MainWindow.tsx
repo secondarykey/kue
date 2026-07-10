@@ -19,7 +19,9 @@ type SizeMode = 'big' | 'middle' | 'small'
 const WINDOW_SIZES: Record<SizeMode, { width: number; compact: number }> = {
   big: { width: 1000, compact: 62 },
   middle: { width: 760, compact: 45 },
-  small: { width: 560, compact: 32 },
+  // 39 is the practical Windows minimum window height; small's control
+  // paddings are sized to fill it exactly rather than fight it.
+  small: { width: 560, compact: 39 },
 }
 // The results list is rendered at the same (smallest) text size in every
 // mode, so the expanded height doesn't scale with it.

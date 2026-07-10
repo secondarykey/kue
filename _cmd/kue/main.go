@@ -64,7 +64,9 @@ func main() {
 	case "middle":
 		width, height = 760, 45
 	case "small":
-		width, height = 560, 32
+		// 39 is the practical Windows minimum window height; small mode's
+		// control paddings are sized to fill it exactly.
+		width, height = 560, 39
 	}
 
 	app := application.New(application.Options{

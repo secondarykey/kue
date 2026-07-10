@@ -79,7 +79,10 @@ html, body {
 }
 :root[data-window="main"][data-size="small"] {
     --search-font: 14px;
-    --search-pad-v: 7px;
+    /* 10px (not tighter) so the row fills small mode's 39px compact
+       height — Windows won't shrink a window below ~39px, so the layout
+       meets that floor instead of leaving a gap under the controls */
+    --search-pad-v: 10px;
     --search-pad-h: 10px;
     --select-width: 105px;
     --select-font: 12px;
