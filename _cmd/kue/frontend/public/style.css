@@ -24,6 +24,15 @@ html, body {
     color: var(--text);
 }
 
+/* The main window is created with BackgroundTypeTransparent (main.go) and
+   App.tsx stamps data-window="main" on <html>: clear the page background so
+   the desktop shows through between the floating controls. The settings
+   window (data-window="settings") keeps the opaque background above. */
+:root[data-window="main"],
+:root[data-window="main"] body {
+    background: transparent;
+}
+
 body {
     --wails-draggable: drag;
 }
@@ -242,6 +251,17 @@ body {
     font-size: 12px;
 }
 
+/* Small text that would float directly over the desktop on the transparent
+   main window gets a backing chip so it stays readable on any wallpaper. */
+:root[data-window="main"] .error,
+:root[data-window="main"] .preset-hint {
+    background: var(--panel);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius);
+    padding: 6px 10px;
+    align-self: flex-start;
+}
+
 .window-menu {
     position: fixed;
     z-index: 1000;
@@ -268,12 +288,16 @@ body {
 }
 .window-menu-item:hover { background: rgba(255, 255, 255, 0.08); }
 
+/* On the transparent main window the result list would otherwise render
+   straight over the desktop; give it its own opaque panel. */
 .results {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    border-top: 1px solid var(--glass-border);
-    padding-top: 0.6rem;
+    background: var(--panel);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius);
+    padding: 0.6rem 0.8rem;
 }
 
 .results-summary {
@@ -326,7 +350,9 @@ body {
     cursor: pointer;
 }
 .result-header:hover {
-    background: var(--panel);
+    /* .results now shares var(--panel) as its background, so the hover
+       highlight needs to be lighter than the panel, not the panel itself */
+    background: rgba(255, 255, 255, 0.06);
 }
 
 .result-caret {
