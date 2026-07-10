@@ -25,6 +25,16 @@ export interface Config {
      * effect immediately with no restart.
      */
     "transparent": boolean;
+
+    /**
+     * WindowSize selects the main window's size mode: "big", "middle" or
+     * "small". "" means "big" (the original size), so files saved before
+     * this field existed need no migration. It scales the search-row
+     * controls (CSS variables keyed on a data attribute, like Transparent)
+     * and the window dimensions (main.go's initial size and MainWindow.tsx's
+     * WINDOW_SIZES); the results text is the same size in every mode.
+     */
+    "windowSize": string;
 }
 
 /**

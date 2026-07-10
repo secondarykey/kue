@@ -49,12 +49,19 @@ type Config struct {
 	// an opaque CSS background makes it look solid, so toggling this takes
 	// effect immediately with no restart.
 	Transparent bool `json:"transparent"`
+	// WindowSize selects the main window's size mode: "big", "middle" or
+	// "small". "" means "big" (the original size), so files saved before
+	// this field existed need no migration. It scales the search-row
+	// controls (CSS variables keyed on a data attribute, like Transparent)
+	// and the window dimensions (main.go's initial size and MainWindow.tsx's
+	// WINDOW_SIZES); the results text is the same size in every mode.
+	WindowSize string `json:"windowSize"`
 }
 
 // DefaultConfig returns the Config used when nothing has been saved yet
 // (first run) or persistence is disabled.
 func DefaultConfig() Config {
-	return Config{AlwaysOnTop: true, Transparent: true}
+	return Config{AlwaysOnTop: true, Transparent: true, WindowSize: "big"}
 }
 
 // Store is the full contents of presets.json. If more search options need to

@@ -8,13 +8,21 @@ import type { ProgressEvent as SearchProgress } from '../bindings/kue-desktop/se
 import type { Config, Preset } from '../bindings/kue-desktop/internal/settings/models'
 
 // The window starts small enough to show just the search box (see main.go's
-// initial Height) and grows once a search is running or has results.
-const WINDOW_WIDTH = 1000
-// Hugs the search row (~64px of input: 28px font * 1.2 line-height + 14px
-// vertical padding * 2 + 2px border; 62 trims the last sliver of slack) —
-// .app has no vertical padding (left-only, see style.css). Keep in sync
-// with main.go's initial window Height.
-const COMPACT_WINDOW_HEIGHT = 62
+// initial size) and grows once a search is running or has results.
+//
+// Per-size-mode dimensions (Config.WindowSize). compact hugs the search row
+// at each scale: font * 1.2 line-height + 2 * vertical padding + 2px border,
+// trimmed by a px or two of slack — the control scales live in style.css's
+// size-mode CSS variables, and .app has no vertical padding (left-only).
+// Keep in sync with main.go's initial-size switch.
+type SizeMode = 'big' | 'middle' | 'small'
+const WINDOW_SIZES: Record<SizeMode, { width: number; compact: number }> = {
+  big: { width: 1000, compact: 62 },
+  middle: { width: 760, compact: 45 },
+  small: { width: 560, compact: 32 },
+}
+// The results list is rendered at the same (smallest) text size in every
+// mode, so the expanded height doesn't scale with it.
 const EXPANDED_WINDOW_HEIGHT = 760
 const RESIZE_ANIMATION_MS = 220
 // How many result files are rendered at once; scrolling to the bottom of the
@@ -34,12 +42,20 @@ function joinPath(root: string, relativePath: string): string {
   return rel ? `${base}${sep}${rel}` : base
 }
 
-// Reflects Config.Transparent onto <html>, which is what style.css keys the
-// transparent-glass look on (see App.tsx, which seeds the attribute before
-// the Config has loaded). The window itself is always created transparent
-// (main.go), so this attribute alone decides how it looks.
-function applyTransparent(cfg: Config | null | undefined) {
+function normalizeSizeMode(cfg: Config | null | undefined): SizeMode {
+  const s = cfg?.windowSize
+  return s === 'middle' || s === 'small' ? s : 'big'
+}
+
+// Reflects the Config's appearance settings onto <html>, which is what
+// style.css keys the transparent-glass look and the size-mode control
+// scales on (see App.tsx, which seeds the attributes before the Config has
+// loaded). Returns the size mode so the caller can also resize the window.
+function applyWindowConfig(cfg: Config | null | undefined): SizeMode {
   document.documentElement.dataset.transparent = String(cfg?.transparent ?? true)
+  const size = normalizeSizeMode(cfg)
+  document.documentElement.dataset.size = size
+  return size
 }
 
 function MainWindow() {
@@ -66,6 +82,10 @@ function MainWindow() {
   // minimise/close from; right-clicking anywhere brings up a small menu that
   // does it instead.
   const [windowMenu, setWindowMenu] = useState<{ x: number; y: number } | null>(null)
+  // Config.WindowSize; drives the window dimensions below (the control
+  // scales are pure CSS, keyed on the data-size attribute applyWindowConfig
+  // stamps).
+  const [sizeMode, setSizeMode] = useState<SizeMode>('big')
 
   // Results/progress arrive as events, not as the Search() return value (a
   // search over a big tree can find far more than fits comfortably in one
@@ -99,7 +119,7 @@ function MainWindow() {
       const next = store.presets ?? []
       setPresets(next)
       setSelectedName((prev) => (next.some((p) => p.name === prev) ? prev : (next[0]?.name ?? '')))
-      applyTransparent(store.config)
+      setSizeMode(applyWindowConfig(store.config))
     })
     return () => {
       offResult()
@@ -116,24 +136,27 @@ function MainWindow() {
       const next = store.presets ?? []
       setPresets(next)
       setSelectedName(next.some((p) => p.name === store.lastUsed) ? store.lastUsed : (next[0]?.name ?? ''))
-      applyTransparent(store.config)
+      setSizeMode(applyWindowConfig(store.config))
     }).catch(console.error)
   }, [])
 
   const hasSearchActivity = searching || results.length > 0
-  const targetWindowHeight = hasSearchActivity ? EXPANDED_WINDOW_HEIGHT : COMPACT_WINDOW_HEIGHT
+  const targetWindowWidth = WINDOW_SIZES[sizeMode].width
+  const targetWindowHeight = hasSearchActivity ? EXPANDED_WINDOW_HEIGHT : WINDOW_SIZES[sizeMode].compact
 
-  // Wails resizes the native window instantly, so the height change is
-  // animated here in JS (repeated SetSize calls eased over ~220ms) to give
-  // the window a smooth grow/shrink instead of a hard jump.
-  const currentWindowHeightRef = useRef(COMPACT_WINDOW_HEIGHT)
+  // Wails resizes the native window instantly, so size changes are animated
+  // here in JS (repeated SetSize calls eased over ~220ms) to give the window
+  // a smooth grow/shrink instead of a hard jump. Seeded from the window's
+  // actual size — main.go already created it at the persisted size mode, so
+  // animating from a hardcoded guess would visibly bounce on startup for
+  // non-"big" modes.
+  const currentWindowSizeRef = useRef({ width: window.innerWidth, height: window.innerHeight })
   const resizeTokenRef = useRef(0)
 
   useEffect(() => {
     const token = ++resizeTokenRef.current
-    const start = currentWindowHeightRef.current
-    const target = targetWindowHeight
-    if (start === target) {
+    const start = { ...currentWindowSizeRef.current }
+    if (start.width === targetWindowWidth && start.height === targetWindowHeight) {
       return
     }
     const startTime = performance.now()
@@ -143,15 +166,16 @@ function MainWindow() {
       }
       const t = Math.min((now - startTime) / RESIZE_ANIMATION_MS, 1)
       const eased = 1 - Math.pow(1 - t, 3)
-      const height = Math.round(start + (target - start) * eased)
-      currentWindowHeightRef.current = height
-      WailsWindow.SetSize(WINDOW_WIDTH, height).catch(console.error)
+      const width = Math.round(start.width + (targetWindowWidth - start.width) * eased)
+      const height = Math.round(start.height + (targetWindowHeight - start.height) * eased)
+      currentWindowSizeRef.current = { width, height }
+      WailsWindow.SetSize(width, height).catch(console.error)
       if (t < 1) {
         requestAnimationFrame(step)
       }
     }
     requestAnimationFrame(step)
-  }, [targetWindowHeight])
+  }, [targetWindowWidth, targetWindowHeight])
 
   useEffect(() => {
     if (!windowMenu) {

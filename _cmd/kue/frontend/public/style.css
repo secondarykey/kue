@@ -45,6 +45,52 @@ html, body {
     --panel: rgba(20, 22, 31, 0.72);
 }
 
+/* Size modes (Config.WindowSize; data-size stamped on <html> by App.tsx /
+   MainWindow.tsx, same mechanism as data-transparent). The defaults below
+   are the "big" (original) scale; middle/small shrink the search-row
+   controls only — the results text is the same size in every mode. The
+   matching window dimensions live in MainWindow.tsx's WINDOW_SIZES and
+   main.go's size switch; compact heights there assume these paddings. */
+:root {
+    --search-font: 28px;
+    --search-pad-v: 14px;
+    --search-pad-h: 16px;
+    --select-width: 160px;
+    --select-font: 14px;
+    --btn-icon-font: 26px;
+    --btn-icon-width: 64px;
+    --btn-icon-sm-font: 20px;
+    --btn-icon-sm-width: 48px;
+    --stack-font: 16px;
+    --app-pad-left: 3rem;
+}
+:root[data-window="main"][data-size="middle"] {
+    --search-font: 20px;
+    --search-pad-v: 10px;
+    --search-pad-h: 12px;
+    --select-width: 130px;
+    --select-font: 13px;
+    --btn-icon-font: 20px;
+    --btn-icon-width: 50px;
+    --btn-icon-sm-font: 16px;
+    --btn-icon-sm-width: 38px;
+    --stack-font: 13px;
+    --app-pad-left: 2.25rem;
+}
+:root[data-window="main"][data-size="small"] {
+    --search-font: 14px;
+    --search-pad-v: 7px;
+    --search-pad-h: 10px;
+    --select-width: 105px;
+    --select-font: 12px;
+    --btn-icon-font: 15px;
+    --btn-icon-width: 36px;
+    --btn-icon-sm-font: 13px;
+    --btn-icon-sm-width: 28px;
+    --stack-font: 11px;
+    --app-pad-left: 1.5rem;
+}
+
 body {
     --wails-draggable: drag;
 }
@@ -66,7 +112,7 @@ body {
        area left for moving the frameless window (plus the transparent gaps
        between controls). The compact window height in MainWindow.tsx /
        main.go assumes zero vertical padding here. */
-    padding: 0 0 0 3rem;
+    padding: 0 0 0 var(--app-pad-left);
     gap: 0.9rem;
 }
 
@@ -95,8 +141,8 @@ body {
     border: 1px solid var(--glass-border);
     border-radius: var(--radius);
     color: var(--text);
-    font-size: 28px;
-    padding: 14px 16px;
+    font-size: var(--search-font);
+    padding: var(--search-pad-v) var(--search-pad-h);
     outline: none;
     -webkit-user-select: text;
     user-select: text;
@@ -115,7 +161,8 @@ body {
 }
 
 .input-group--icon .field {
-    padding-right: 116px;
+    /* room for the clear + search buttons overlaid on the right */
+    padding-right: calc(var(--btn-icon-width) + var(--btn-icon-sm-width) + 4px);
 }
 
 .field-btn-group {
@@ -145,17 +192,17 @@ body {
 .field-btn:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
 
 .field-btn-icon {
-    width: 64px;
+    width: var(--btn-icon-width);
     padding: 0;
-    font-size: 26px;
+    font-size: var(--btn-icon-font);
 }
 
 /* Kept faint so the clear (X) button isn't mistaken for the Cancel button
    that appears next to it while a search is running. */
 .field-btn-icon-sm {
-    width: 48px;
+    width: var(--btn-icon-sm-width);
     padding: 0;
-    font-size: 20px;
+    font-size: var(--btn-icon-sm-font);
     color: var(--muted);
     border: none;
     background: inherit;
@@ -217,16 +264,16 @@ body {
 .icon-btn--stacked {
     flex: 1;
     /* ~half the input height per button, so 8px side padding keeps the
-       16px icon in a roughly square hit area */
+       icon in a roughly square hit area */
     padding: 0 8px;
-    font-size: 16px;
+    font-size: var(--stack-font);
 }
 
 /* The preset <select> sits inside .input-group--preset, overlaid on the
    input's left edge — the mirror image of .field-btn-group on the right —
    so preset + words + search buttons read as a single control. */
 .input-group--preset .field {
-    padding-left: 172px;
+    padding-left: calc(var(--select-width) + 12px);
 }
 
 .preset-select {
@@ -234,7 +281,7 @@ body {
     top: 0;
     left: 0;
     bottom: 0;
-    width: 160px;
+    width: var(--select-width);
     border: none;
     border-right: 1px solid var(--glass-border);
     border-radius: var(--radius) 0 0 var(--radius);
@@ -249,7 +296,7 @@ body {
         url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239aa6c0' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
         no-repeat right 16px center;
     color: var(--text);
-    font-size: 14px;
+    font-size: var(--select-font);
     padding: 0 34px 0 10px;
     outline: none;
     cursor: pointer;

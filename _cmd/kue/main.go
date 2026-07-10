@@ -55,6 +55,18 @@ func main() {
 
 	settingsSvc := services.NewSettingsService(repo)
 
+	// Initial main-window dimensions per Config.WindowSize ("" = "big").
+	// Compact heights hug the search row at each control scale; keep the
+	// table in sync with MainWindow.tsx's WINDOW_SIZES and the size-mode
+	// CSS variables in style.css.
+	width, height := 1000, 62
+	switch cfg.WindowSize {
+	case "middle":
+		width, height = 760, 45
+	case "small":
+		width, height = 560, 32
+	}
+
 	app := application.New(application.Options{
 		Name:        "kue",
 		Description: "Search files with the kue library",
@@ -73,12 +85,12 @@ func main() {
 
 	mainWin := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:       "kue",
-		Width:       1000,
+		Width:       width,
 		AlwaysOnTop: cfg.AlwaysOnTop,
-		// Starts at exactly the search row's height (keep in sync with
-		// MainWindow.tsx's COMPACT_WINDOW_HEIGHT); the frontend grows the
-		// window once a search is in progress/has results.
-		Height:    62,
+		// Starts at exactly the search row's height for the configured size
+		// mode; the frontend grows the window once a search is in
+		// progress/has results.
+		Height:    height,
 		Frameless: true,
 		// Always created transparent (BackgroundType can't change at
 		// runtime): whether the window actually looks transparent is up to

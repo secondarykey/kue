@@ -11,12 +11,13 @@ const windowType = new URLSearchParams(window.location.search).get('window')
 // main.go), the settings window stays opaque.
 document.documentElement.dataset.window = windowType === 'settings' ? 'settings' : 'main'
 
-// Whether the main window's transparent-glass look is active. Seeded with
-// the Config default (transparent) so the first paint doesn't flash opaque;
-// MainWindow re-stamps it from the persisted Config on load and on every
-// settings:changed event, which is what makes the settings toggle apply
-// live.
+// The main window's appearance settings (transparent-glass look, size
+// mode). Seeded with the Config defaults so the first paint doesn't flash a
+// different look; MainWindow re-stamps them from the persisted Config on
+// load and on every settings:changed event, which is what makes the
+// settings toggles apply live.
 document.documentElement.dataset.transparent = 'true'
+document.documentElement.dataset.size = 'big'
 
 function App() {
   return windowType === 'settings' ? <SettingsWindow /> : <MainWindow />

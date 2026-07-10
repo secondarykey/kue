@@ -5,7 +5,10 @@ import { FiX } from 'react-icons/fi'
 import { SettingsService } from '../bindings/kue-desktop/services'
 import type { Config, Preset } from '../bindings/kue-desktop/internal/settings/models'
 
-const defaultConfig: Config = { alwaysOnTop: true, openCommand: '', transparent: true }
+const defaultConfig: Config = { alwaysOnTop: true, openCommand: '', transparent: true, windowSize: 'big' }
+
+// Main-window size modes (Config.WindowSize); '' is treated as 'big'.
+const WINDOW_SIZE_MODES = ['big', 'middle', 'small'] as const
 
 function emptyPreset(): Preset {
   return {
@@ -335,6 +338,26 @@ function SettingsWindow() {
             <p className="settings-hint">
               Glass look for the main window: the window background and control surfaces let the desktop show
               through. Applies immediately.
+            </p>
+          </div>
+          <div className="settings-section">
+            <span className="settings-section-title">Size</span>
+            <div className="settings-radio-group">
+              {WINDOW_SIZE_MODES.map((s) => (
+                <label className="checkbox" key={s}>
+                  <input
+                    type="radio"
+                    name="windowSize"
+                    checked={(config.windowSize === 'middle' || config.windowSize === 'small' ? config.windowSize : 'big') === s}
+                    onChange={() => saveConfigPatch({ windowSize: s })}
+                  />
+                  {s.charAt(0).toUpperCase() + s.slice(1)}
+                </label>
+              ))}
+            </div>
+            <p className="settings-hint">
+              Scales the main window and its search controls; the results text stays the same size. Applies
+              immediately.
             </p>
           </div>
           <div className="settings-section">
