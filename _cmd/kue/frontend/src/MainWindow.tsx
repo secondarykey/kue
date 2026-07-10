@@ -30,6 +30,18 @@ const EXPANDED_WINDOW_HEIGHT = 760
 // the plain-text results-summary line (~16px), rounded up — the window is
 // transparent, so a px of slack at the bottom is invisible.
 const COLLAPSED_RESULTS_EXTRA = 26
+// While the list is visible the user may resize the window vertically, but
+// no further down than this much list below the summary line — fully hiding
+// the list is the summary toggle's job, not the resize handle's.
+const EXPANDED_MIN_LIST_HEIGHT = 60
+// The width is user-resizable in every state; this just keeps the search
+// row's overlaid controls from colliding.
+const MIN_WINDOW_WIDTH = 320
+
+// The three window states: no results at all, results folded behind the
+// summary line, and the list visible. Only 'expanded' lets the user resize
+// vertically; the other two pin the height.
+type WindowState = 'compact' | 'collapsed' | 'expanded'
 const RESIZE_ANIMATION_MS = 220
 // How many result files are rendered at once; scrolling to the bottom of the
 // list reveals the next page (see the IntersectionObserver effect below).
@@ -147,10 +159,7 @@ function MainWindow() {
   }, [])
 
   const hasSearchActivity = searching || results.length > 0
-  const targetWindowWidth = WINDOW_SIZES[sizeMode].width
-  const targetWindowHeight = hasSearchActivity
-    ? (resultsCollapsed ? WINDOW_SIZES[sizeMode].compact + COLLAPSED_RESULTS_EXTRA : EXPANDED_WINDOW_HEIGHT)
-    : WINDOW_SIZES[sizeMode].compact
+  const windowState: WindowState = !hasSearchActivity ? 'compact' : resultsCollapsed ? 'collapsed' : 'expanded'
 
   // Wails resizes the native window instantly, so size changes are animated
   // here in JS (repeated SetSize calls eased over ~220ms) to give the window
@@ -160,13 +169,77 @@ function MainWindow() {
   // non-"big" modes.
   const currentWindowSizeRef = useRef({ width: window.innerWidth, height: window.innerHeight })
   const resizeTokenRef = useRef(0)
+  const animatingRef = useRef(false)
+  // Manual (OS edge-drag) resizes the user made: the width survives every
+  // state change (reset only when the size mode changes), and the height
+  // picked while the list was visible is reused for the next expand.
+  const userWidthRef = useRef(window.innerWidth)
+  const expandedHeightRef = useRef(EXPANDED_WINDOW_HEIGHT)
+  const windowStateRef = useRef(windowState)
+  windowStateRef.current = windowState
+
+  // Record manual resizes; while the animation below runs, resize events
+  // are our own SetSize calls, not the user's, so they're skipped.
+  useEffect(() => {
+    const onResize = () => {
+      if (animatingRef.current) {
+        return
+      }
+      currentWindowSizeRef.current = { width: window.innerWidth, height: window.innerHeight }
+      userWidthRef.current = window.innerWidth
+      if (windowStateRef.current === 'expanded') {
+        expandedHeightRef.current = window.innerHeight
+      }
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
+  const prevSizeModeRef = useRef<SizeMode | null>(null)
 
   useEffect(() => {
+    // A size-mode change resets the width to the mode's default; any other
+    // state change keeps the width the user dragged the window to.
+    if (prevSizeModeRef.current !== sizeMode) {
+      prevSizeModeRef.current = sizeMode
+      userWidthRef.current = WINDOW_SIZES[sizeMode].width
+    }
+    const compactHeight = WINDOW_SIZES[sizeMode].compact
+    const collapsedHeight = compactHeight + COLLAPSED_RESULTS_EXTRA
+    const minExpandedHeight = collapsedHeight + EXPANDED_MIN_LIST_HEIGHT
+    const targetWidth = userWidthRef.current
+    const targetHeight =
+      windowState === 'compact' ? compactHeight :
+      windowState === 'collapsed' ? collapsedHeight :
+      Math.max(expandedHeightRef.current, minExpandedHeight)
+
+    // OS-resize constraints per state (a 0 axis means unconstrained):
+    // height is pinned to the state's fixed value except while the list is
+    // visible, where the user may resize it down to a sliver of list;
+    // width is only ever bounded by the minimum.
+    const applyConstraints = () => {
+      if (windowState === 'expanded') {
+        WailsWindow.SetMinSize(MIN_WINDOW_WIDTH, minExpandedHeight).catch(console.error)
+        WailsWindow.SetMaxSize(0, 0).catch(console.error)
+      } else {
+        WailsWindow.SetMinSize(MIN_WINDOW_WIDTH, targetHeight).catch(console.error)
+        WailsWindow.SetMaxSize(0, targetHeight).catch(console.error)
+      }
+    }
+
     const token = ++resizeTokenRef.current
+    animatingRef.current = false
     const start = { ...currentWindowSizeRef.current }
-    if (start.width === targetWindowWidth && start.height === targetWindowHeight) {
+    if (start.width === targetWidth && start.height === targetHeight) {
+      applyConstraints()
       return
     }
+
+    // Loosen the previous state's height pin so the animation can pass
+    // through intermediate sizes; the new constraints land with the target.
+    WailsWindow.SetMinSize(MIN_WINDOW_WIDTH, 0).catch(console.error)
+    WailsWindow.SetMaxSize(0, 0).catch(console.error)
+    animatingRef.current = true
     const startTime = performance.now()
     const step = (now: number) => {
       if (resizeTokenRef.current !== token) {
@@ -174,16 +247,19 @@ function MainWindow() {
       }
       const t = Math.min((now - startTime) / RESIZE_ANIMATION_MS, 1)
       const eased = 1 - Math.pow(1 - t, 3)
-      const width = Math.round(start.width + (targetWindowWidth - start.width) * eased)
-      const height = Math.round(start.height + (targetWindowHeight - start.height) * eased)
+      const width = Math.round(start.width + (targetWidth - start.width) * eased)
+      const height = Math.round(start.height + (targetHeight - start.height) * eased)
       currentWindowSizeRef.current = { width, height }
       WailsWindow.SetSize(width, height).catch(console.error)
       if (t < 1) {
         requestAnimationFrame(step)
+      } else {
+        animatingRef.current = false
+        applyConstraints()
       }
     }
     requestAnimationFrame(step)
-  }, [targetWindowWidth, targetWindowHeight])
+  }, [windowState, sizeMode])
 
   const toggleExpanded = (key: string) => {
     setExpanded((prev) => {
