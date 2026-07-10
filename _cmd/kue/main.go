@@ -80,15 +80,12 @@ func main() {
 		// panel is opened or a search is in progress/has results.
 		Height:    100,
 		Frameless: true,
-		// Acrylic (frosted-glass) window background (the settings window
-		// stays opaque). The backdrop shows wherever the page's CSS is
+		// Fully transparent window background (the settings window stays
+		// opaque). The desktop shows through wherever the page's CSS is
 		// transparent — App.tsx stamps data-window="main" on <html> and
 		// style.css clears the background for that window only.
 		// BackgroundColour is ignored for non-solid background types.
-		BackgroundType: application.BackgroundTypeTranslucent,
-		Windows: application.WindowsWindow{
-			BackdropType: application.Acrylic,
-		},
+		BackgroundType:             application.BackgroundTypeTransparent,
 		DefaultContextMenuDisabled: true,
 		// The default (browser-native) context menu is disabled above, which
 		// is what normally exposes "Inspect"; DevTools stays reachable via
