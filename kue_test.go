@@ -25,8 +25,15 @@ func TestSearch(t *testing.T) {
 		t.Errorf("kue parameter nothing rec is not nil")
 	}
 
+	dir := writeTree(t, map[string]string{
+		"a.txt":     "test line\n",
+		"b.go":      "// test\n",
+		"c.md":      "no match\n",
+		"sub/d.txt": "test in a subdirectory\n",
+	})
+
 	rec, err = kue.Search(
-		kue.Directories("./"),
+		kue.Directories(dir),
 		kue.Words("test"),
 	)
 	if err != nil {
@@ -35,22 +42,29 @@ func TestSearch(t *testing.T) {
 	defer rec.Close()
 
 	all, err := receiveResults(rec)
-	if len(all) != 5 {
-		t.Errorf("test search 5 file: %d", len(all))
-	}
 	if err != nil {
 		t.Errorf("kue Search receive error is not nil: %v", err)
 	}
 
-	// argument.goは"fstest.MapFS"のコメントに"test"を含むためヒットする
-	existsTest(t, all, "argument.go", "argument_test.go", "kue_test.go", "searcher_bench_test.go", "AGENTS.md")
+	// Recursionのデフォルトはfalseなので、サブディレクトリ内はヒットしない
+	existsTest(t, all, "a.txt", "b.go")
+	if len(all) != 2 {
+		t.Errorf("want 2 files, got %d: %v", len(all), all)
+	}
 }
 
 func TestRecursionSearch(t *testing.T) {
 
-	// node_modules配下など無関係な大量ファイルの影響を避けるため *.go に限定する
+	dir := writeTree(t, map[string]string{
+		"main.go":            "return error\n",
+		"none.go":            "no match\n",
+		"notes.txt":          "error\n",
+		"pkg/sub/handler.go": "error handling\n",
+		"pkg/other/util.go":  "var error\n",
+	})
+
 	rec, err := kue.Search(
-		kue.Directories("./"),
+		kue.Directories(dir),
 		kue.Words("error"),
 		kue.Recursion(true),
 		kue.Pattern("*.go"),
@@ -66,12 +80,11 @@ func TestRecursionSearch(t *testing.T) {
 		t.Errorf("kue Search receive error is not nil: %v", err)
 	}
 
-	if len(all) != 14 {
-		t.Errorf("test search 14 file: %d", len(all))
-	}
-
 	// kue.Result.RelativePath はio/fsの規約通り常に "/" 区切り
-	existsTest(t, all, "_cmd/httpsample/main.go", "_cmd/kue/services/search_service.go")
+	existsTest(t, all, "main.go", "pkg/sub/handler.go", "pkg/other/util.go")
+	if len(all) != 3 {
+		t.Errorf("want 3 files, got %d: %v", len(all), all)
+	}
 }
 
 func TestExcludeSearch(t *testing.T) {
@@ -315,8 +328,14 @@ func TestIncludeSearchPathPatternAnyDepth(t *testing.T) {
 
 func TestTargetFileNameSearch(t *testing.T) {
 
+	dir := writeTree(t, map[string]string{
+		"argument.go":      "package kue\n",
+		"argument_test.go": "package kue_test\n",
+		"kue.go":           "// uses argument\n",
+	})
+
 	rec, err := kue.Search(
-		kue.Directories("./"),
+		kue.Directories(dir),
 		kue.Words("argument"),
 		kue.Target(kue.TargetFileName),
 	)
@@ -897,6 +916,9 @@ func TestAndOrSearch(t *testing.T) {
 // チャネル送信でブロックしたまま残らない(ゴルーチンリークしない)ことを確認する
 func TestContextCancellationDoesNotLeakGoroutines(t *testing.T) {
 
+	// キャンセル時点で探索・検索がまだ進行中になるよう、十分な数のファイルを用意する
+	dir := writeTree(t, manyFiles(20, 20, "e\n"))
+
 	runtime.GC()
 	time.Sleep(50 * time.Millisecond)
 	before := runtime.NumGoroutine()
@@ -906,7 +928,7 @@ func TestContextCancellationDoesNotLeakGoroutines(t *testing.T) {
 
 		rec, err := kue.Search(
 			kue.Context(ctx),
-			kue.Directories("./"),
+			kue.Directories(dir),
 			kue.Words("e"),
 			kue.Recursion(true),
 		)
@@ -1038,13 +1060,15 @@ func TestScopeFileSearch(t *testing.T) {
 // Close()が永久に止まっていた)
 func TestCloseDoesNotHangWithoutDrainingProgress(t *testing.T) {
 
+	dir := writeTree(t, manyFiles(20, 20, "error\n"))
+
 	done := make(chan struct{})
 
 	go func() {
 		defer close(done)
 
 		rec, err := kue.Search(
-			kue.Directories("./"),
+			kue.Directories(dir),
 			kue.Words("error"),
 			kue.Recursion(true),
 			kue.Pattern("*.go"),
@@ -1095,6 +1119,36 @@ func receiveResults(rec *kue.Receiver) (map[string]*kue.Result, error) {
 	}
 
 	return rtn, rtnErr
+}
+
+// writeTreeは一時ディレクトリにfiles("/"区切りの相対パス→内容)を書き出し、
+// そのディレクトリを返す。テストがリポジトリ自体の内容に依存しないように、
+// 検索対象は必ずこうしたテスト専用のファイルにする
+func writeTree(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for name, content := range files {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+// manyFilesはdirs個のディレクトリにそれぞれn個ずつ、同じ内容のファイルを
+// 並べたwriteTree用の定義を返す
+func manyFiles(dirs, n int, content string) map[string]string {
+	files := make(map[string]string, dirs*n)
+	for d := 0; d < dirs; d++ {
+		for i := 0; i < n; i++ {
+			files[fmt.Sprintf("d%02d/f%02d.go", d, i)] = content
+		}
+	}
+	return files
 }
 
 func existsTest(t *testing.T, res map[string]*kue.Result, files ...string) {
