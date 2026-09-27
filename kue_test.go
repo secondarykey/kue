@@ -43,7 +43,7 @@ func TestSearch(t *testing.T) {
 	}
 
 	// argument.goは"fstest.MapFS"のコメントに"test"を含むためヒットする
-	existsTest(t, all, "argument.go", "argument_test.go", "kue_test.go", "searcher_bench_test.go", "CLAUDE.md")
+	existsTest(t, all, "argument.go", "argument_test.go", "kue_test.go", "searcher_bench_test.go", "AGENTS.md")
 }
 
 func TestRecursionSearch(t *testing.T) {
