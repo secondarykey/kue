@@ -7,6 +7,14 @@ import type { Config, Preset } from '../bindings/kue-desktop/internal/settings/m
 
 const defaultConfig: Config = { alwaysOnTop: true, openCommand: '', transparent: true, windowSize: 'big' }
 
+// Tooltip for the Include/Exclude inputs. kue matches these globs with Go's
+// path.Match against paths relative to each directory, where "/" is the
+// separator and "\" is an escape — unlike the Windows paths shown in the
+// Directories list, so a Windows user's natural "a\b" silently never matches.
+const GLOB_TOOLTIP =
+  'Glob pattern, relative to each directory. Use "/" as the separator ("\\" is not a separator), no drive letter. ' +
+  'Matches a name or a path suffix at any depth, e.g. node_modules, *.zip, pkg/mod'
+
 // Main-window size modes (Config.WindowSize); '' is treated as 'big'.
 const WINDOW_SIZE_MODES = ['big', 'middle', 'small'] as const
 
@@ -38,10 +46,13 @@ function ListEditor({
   values,
   onChange,
   placeholder,
+  title,
 }: {
   values: string[]
   onChange: (next: string[]) => void
   placeholder: string
+  // Tooltip for the input (the UI has no inline help text).
+  title?: string
 }) {
   const [draft, setDraft] = useState('')
 
@@ -94,6 +105,7 @@ function ListEditor({
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
+          title={title}
         />
         <div className="field-btn-group">
           <button type="button" className="field-btn" onClick={add}>Add</button>
@@ -491,6 +503,7 @@ function SettingsWindow() {
               values={form.include ?? []}
               onChange={(next) => setForm((f) => ({ ...f, include: next }))}
               placeholder="e.g. *.go or src/*.ts"
+              title={GLOB_TOOLTIP}
             />
           </div>
 
@@ -501,6 +514,7 @@ function SettingsWindow() {
               values={form.exclude ?? []}
               onChange={(next) => setForm((f) => ({ ...f, exclude: next }))}
               placeholder="e.g. node_modules, *.zip, pkg/mod"
+              title={GLOB_TOOLTIP}
             />
           </div>
 
