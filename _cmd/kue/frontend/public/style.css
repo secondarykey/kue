@@ -739,8 +739,20 @@ body {
     border: 1px solid var(--glass-border);
     padding: 8px 18px;
 }
-.settings-save-btn:hover {
+.settings-save-btn:hover:not(:disabled) {
     background: rgba(255, 255, 255, 0.09);
+}
+/* Save is disabled while the form matches what's saved; right after a
+   successful save it briefly reads "✓ Saved" (see SettingsWindow.tsx's
+   justSaved) at full opacity, despite being disabled. */
+.settings-save-btn.is-saved,
+.settings-save-btn.is-saved:disabled {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    opacity: 1;
+    color: #7ddc9a;
+    border-color: rgba(125, 220, 154, 0.45);
 }
 
 .settings-delete-btn {

@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { Dialogs, Events, Window as WailsWindow } from '@wailsio/runtime'
-import { FiX } from 'react-icons/fi'
+import { FiCheck, FiX } from 'react-icons/fi'
 import { SettingsService } from '../bindings/kue-desktop/services'
 import type { Config, Preset } from '../bindings/kue-desktop/internal/settings/models'
 
@@ -36,6 +36,21 @@ function emptyPreset(): Preset {
     memorySize: 0,
     threadSize: 0,
   }
+}
+
+// presetKey serializes a preset for "has the form changed since it was
+// loaded/saved?" checks: nil lists count as empty, the name is compared
+// trimmed (Save trims it), and keys are sorted so field order (emptyPreset
+// vs. a preset decoded from Go) doesn't matter.
+function presetKey(p: Preset): string {
+  const normalized = {
+    ...p,
+    name: p.name.trim(),
+    directories: p.directories ?? [],
+    include: p.include ?? [],
+    exclude: p.exclude ?? [],
+  }
+  return JSON.stringify(normalized, Object.keys(normalized).sort())
 }
 
 // A small reusable "list of strings" editor: shows the currently registered
@@ -129,7 +144,14 @@ function SettingsWindow() {
   // originalName parameter).
   const [originalName, setOriginalName] = useState<string | null>(null)
   const [form, setForm] = useState<Preset>(emptyPreset())
+  // The form as last loaded or saved; the form is dirty while it differs.
+  const [savedForm, setSavedForm] = useState<Preset>(emptyPreset())
+  const dirty = presetKey(form) !== presetKey(savedForm)
   const [formError, setFormError] = useState('')
+  // Briefly true after a successful Save, so the button can confirm it.
+  const [justSaved, setJustSaved] = useState(false)
+  const justSavedTimerRef = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(justSavedTimerRef.current), [])
 
   const [config, setConfig] = useState<Config>(defaultConfig)
   const [configError, setConfigError] = useState('')
@@ -140,13 +162,13 @@ function SettingsWindow() {
 
   const loadPreset = (p: Preset | null) => {
     setFormError('')
-    if (p) {
-      setOriginalName(p.name)
-      setForm({ ...p, directories: p.directories ?? [], include: p.include ?? [], exclude: p.exclude ?? [] })
-    } else {
-      setOriginalName(null)
-      setForm(emptyPreset())
-    }
+    setJustSaved(false)
+    const next = p
+      ? { ...p, directories: p.directories ?? [], include: p.include ?? [], exclude: p.exclude ?? [] }
+      : emptyPreset()
+    setOriginalName(p ? p.name : null)
+    setForm(next)
+    setSavedForm(next)
   }
 
   // Load presets on startup and preselect the one used last (or the first
@@ -219,23 +241,69 @@ function SettingsWindow() {
     return n
   }
 
-  const handleSave = async () => {
+  // Returns whether the preset was saved, so the unsaved-changes prompt can
+  // go on (or stay put) accordingly.
+  const handleSave = async (): Promise<boolean> => {
     const name = form.name.trim()
     if (!name) {
       setFormError('Name is required')
-      return
+      return false
     }
     if (!form.directories?.length) {
       setFormError('At least one directory is required')
-      return
+      return false
     }
     setFormError('')
+    const saved = { ...form, name }
     try {
-      await SettingsService.SavePreset(originalName ?? '', { ...form, name })
+      await SettingsService.SavePreset(originalName ?? '', saved)
       setOriginalName(name)
-      setForm((f) => ({ ...f, name }))
+      setForm(saved)
+      setSavedForm(saved)
+      setJustSaved(true)
+      window.clearTimeout(justSavedTimerRef.current)
+      justSavedTimerRef.current = window.setTimeout(() => setJustSaved(false), 1500)
+      return true
     } catch (err) {
       setFormError(String(err))
+      return false
+    }
+  }
+
+  // Asks what to do with unsaved preset edits before an in-app action would
+  // drop them (closing, or loading another preset). Resolves true if the
+  // action may go ahead. Deliberately not hooked to the window's
+  // WindowClosing event: cancelling that would also block OS shutdown, so
+  // Alt+F4 / taskbar close still close without asking.
+  const confirmUnsaved = async (): Promise<boolean> => {
+    if (!dirty) {
+      return true
+    }
+    const label = form.name.trim() || originalName || '新しいプリセット'
+    const answer = await Dialogs.Question({
+      Title: 'Unsaved Changes',
+      Message: `"${label}" の変更が保存されていません。保存しますか？`,
+      Buttons: [
+        { Label: 'Save', IsDefault: true },
+        { Label: 'Discard' },
+        { Label: 'Cancel', IsCancel: true },
+      ],
+    })
+    if (answer === 'Save') {
+      return handleSave()
+    }
+    return answer === 'Discard'
+  }
+
+  const selectPreset = async (p: Preset | null) => {
+    if (await confirmUnsaved()) {
+      loadPreset(p)
+    }
+  }
+
+  const handleClose = async () => {
+    if (await confirmUnsaved()) {
+      WailsWindow.Close()
     }
   }
 
@@ -335,7 +403,7 @@ function SettingsWindow() {
         </div>
         <button
           className="settings-close-btn"
-          onClick={() => WailsWindow.Close()}
+          onClick={handleClose}
           aria-label="Close"
           title="Close"
         >
@@ -418,14 +486,14 @@ function SettingsWindow() {
 
       <div className={`settings-body${tab === 'presets' ? '' : ' is-hidden'}`}>
         <div className="settings-list">
-          <button type="button" className="settings-new-btn" onClick={() => loadPreset(null)}>+ New</button>
+          <button type="button" className="settings-new-btn" onClick={() => selectPreset(null)}>+ New</button>
           <div className="settings-list-items">
             {presets.map((p) => (
               <button
                 type="button"
                 key={p.name}
                 className={`settings-list-item${originalName === p.name ? ' is-selected' : ''}`}
-                onClick={() => loadPreset(p)}
+                onClick={() => selectPreset(p)}
               >
                 {p.name}
               </button>
@@ -620,7 +688,14 @@ function SettingsWindow() {
           {formError && <p className="error">{formError}</p>}
 
           <div className="settings-actions">
-            <button type="button" className="field-btn settings-save-btn" onClick={handleSave}>Save</button>
+            <button
+              type="button"
+              className={`field-btn settings-save-btn${justSaved ? ' is-saved' : ''}`}
+              onClick={handleSave}
+              disabled={!dirty}
+            >
+              {justSaved ? <><FiCheck /> Saved</> : 'Save'}
+            </button>
             {originalName !== null && (
               <button type="button" className="field-btn settings-delete-btn" onClick={handleDelete}>Delete</button>
             )}
