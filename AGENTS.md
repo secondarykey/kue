@@ -37,10 +37,19 @@ go run ./_cmd/httpsample -port 8888 <dir1> <dir2>
 
 For the desktop app's commands, see `_cmd/kue/AGENTS.md`.
 
+## Library independence
+
+`kue` is a small, self-contained search package. The code under `_cmd/` consists of *consumers* of it: a sample server and a desktop UI. Keep the dependency one-way:
+
+- **Imports:** the library imports only the standard library and `golang.org/x/{sync,xerrors}`. It never imports anything under `_cmd/`, and never imports UI or framework packages such as Wails.
+- **API design:** the API must make sense without any particular UI. When a consumer needs something, add it only if it's a generic search capability (like `Include`, `Result.Root` or `Context`), with a generic name and a test. Presentation, persistence and UI state (presets, window settings, opening files) belong in the consumer.
+- **Tests:** library tests must not depend on the repository's own files. Search a `t.TempDir()` tree (`writeTree`/`manyFiles` in `kue_test.go`) or a `testing/fstest.MapFS`, never `"./"`. A test that searches the repo breaks whenever `_cmd/` or a doc changes, and picks up machine-local directories such as `.claude/worktrees/`.
+- **Output:** the library must stay quiet by default. See the logging rule below.
+
 ## Conventions
 
-- Library code (`kue.go`, `argument.go`, `searcher.go`) logs only via `log/slog`'s default logger — never the standard `log` package. `slog`'s default handler writes to stderr, so the library is silent on stdout unless a caller reconfigures `slog.SetDefault` (as `_cmd/httpsample/main.go` does, redirecting to `os.Stdout`). This keeps stdout free for consumers to use as they see fit.
-- The Wails dependency stays in `_cmd/kue/` — the library never imports it.
+- Library code (`kue.go`, `argument.go`, `searcher.go`) logs only via `log/slog`'s default logger — never the standard `log` package — and routine lifecycle messages (search start, enumeration done, receiver close, cancellation) are logged at **Debug**, so a consumer running at Info sees nothing from a normal search. Reserve Warn/Error for genuinely unexpected conditions. Per-file problems are reported to the caller via `Receiver.ErrCh`, not logged. `slog`'s default handler writes to stderr, so stdout stays free for consumers to use as they see fit.
+- `README.md` is the library's user-facing reference (usage, options and defaults). Update it when the public API or a default changes.
 
 ## Architecture
 

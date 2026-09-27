@@ -328,12 +328,15 @@ func Include(patterns ...string) Argument {
 	}
 }
 
-// Exclude sets glob patterns matched against the base name of every file
-// and directory encountered during traversal. A matching directory is not
-// recursed into at all (so this prunes traversal cost, not just filters
-// results afterwards) and a matching file is skipped. Useful for e.g.
-// kue.Exclude("node_modules", ".git", "*.zip"). Repeated calls replace the
-// previous patterns.
+// Exclude sets glob patterns for files and directories to skip during
+// traversal. A pattern matches an entry if it matches either the entry's
+// base name or any trailing part of its search-root-relative path, so it
+// applies at any depth: "node_modules" prunes every node_modules directory,
+// and "pkg/mod" prunes .../pkg/mod wherever it occurs (but not other/mod).
+// A matching directory is not recursed into at all (so this prunes
+// traversal cost, not just filters results afterwards) and a matching file
+// is skipped. Useful for e.g. kue.Exclude("node_modules", ".git", "*.zip").
+// Repeated calls replace the previous patterns.
 func Exclude(patterns ...string) Argument {
 	return func(args *Arguments) error {
 		args.ExcludePatterns = patterns
