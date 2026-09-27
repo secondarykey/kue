@@ -634,6 +634,14 @@ body {
     border-top: none;
     padding-top: 0;
 }
+/* Pinned to the bottom of the General tab. */
+.settings-general .settings-about {
+    margin-top: auto;
+}
+.settings-version {
+    color: var(--muted);
+    font-size: 12px;
+}
 
 .settings-list {
     flex: 0 0 180px;

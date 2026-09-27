@@ -12,6 +12,7 @@ Layout, per the "Wails dependency stays in `_cmd/`" convention:
   - `SearchService` (`search_service.go`) — the only file that imports both `kue` and `github.com/wailsapp/wails/v3`.
   - `SettingsService` (`settings_service.go`) — presets, app-wide `Config`, the settings window.
   - `OpenService` (`open_service.go`) — opens a result's file.
+  - `AppService` (`app_service.go`) — app info for the frontend (`Version()`).
 - `internal/` — Wails-free logic: `settings` (persistence), `opener` (launching external programs).
 - `frontend/src/` — `App.tsx` (router + window-global behaviors), `MainWindow.tsx`, `SettingsWindow.tsx`; styles in `frontend/public/style.css`.
 
@@ -41,6 +42,7 @@ Build config lives in `build/config.yml`, and the build/dev/package tasks are de
 There is no CI build; releases are local.
 
 - **Single source of truth:** `_cmd/kue/version`. Run `go run _cmd/version.go` from the repo root to propagate it to `build/config.yml` and `frontend/package.json`. The script also takes `<x.y.z>`, `-bump` (interactive) and `-print`.
+- **Showing the version:** `main.go` embeds the version file (`//go:embed version`) into the binary, so the version shown always matches the build. It appears in the main window's title (`Kue <version>`, visible in Alt+Tab and the taskbar preview) and on the settings window's General tab, via `AppService.Version()`.
 - **Platform build assets** (`build/windows/info.json`, `Info.plist`, …) are regenerated from `build/config.yml` by `wails3 update build-assets -name kue -binaryname kue -config build/config.yml -dir build`. Always pass `-name`/`-binaryname`: they aren't read from `config.yml`, and omitting them expands to `""`.
 - **`local:deploy`** lives in `Taskfile.local.yml`. That file is gitignored because it holds a machine-specific path, and `Taskfile.yml` includes it with `optional: true`. Create it from the "standard template" in the wails3 skill's `references/local-deploy.md`, with `DEPLOY_DEST` set to where you run the app. `wails3 task local:deploy` then does the following in order:
   1. Stops a running `kue`.

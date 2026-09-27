@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { Dialogs, Events, Window as WailsWindow } from '@wailsio/runtime'
 import { FiCheck, FiX } from 'react-icons/fi'
-import { SettingsService } from '../bindings/kue-desktop/services'
+import { AppService, SettingsService } from '../bindings/kue-desktop/services'
 import type { Config, Preset } from '../bindings/kue-desktop/internal/settings/models'
 
 const defaultConfig: Config = { alwaysOnTop: true, openCommand: '', transparent: true, windowSize: 'big' }
@@ -159,6 +159,13 @@ function SettingsWindow() {
   // every keystroke); kept as separate draft state so it can diverge from
   // config.openCommand while being typed.
   const [openCommandDraft, setOpenCommandDraft] = useState('')
+
+  // The running app's version (embedded from _cmd/kue/version), shown on
+  // the General tab.
+  const [appVersion, setAppVersion] = useState('')
+  useEffect(() => {
+    AppService.Version().then(setAppVersion).catch(console.error)
+  }, [])
 
   const loadPreset = (p: Preset | null) => {
     setFormError('')
@@ -481,6 +488,10 @@ function SettingsWindow() {
             </p>
           </div>
           {configError && <p className="error">{configError}</p>}
+          <div className="settings-section settings-about">
+            <span className="settings-section-title">About</span>
+            <span className="settings-version">Kue {appVersion && `v${appVersion}`}</span>
+          </div>
         </div>
       )}
 

@@ -4,6 +4,7 @@ import (
 	"embed"
 	"log"
 	"log/slog"
+	"strings"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -20,6 +21,14 @@ import (
 
 //go:embed all:frontend/dist
 var assets embed.FS
+
+// The app version, from the version file next to this one (the single source
+// of truth, propagated to the build assets by _cmd/version.go).
+//
+//go:embed version
+var versionFile string
+
+var version = strings.TrimSpace(versionFile)
 
 func init() {
 	// Registered so the binding generator emits typed JS/TS APIs for the
@@ -77,6 +86,7 @@ func main() {
 			application.NewService(services.NewSearchService()),
 			application.NewService(settingsSvc),
 			application.NewService(services.NewOpenService(repo)),
+			application.NewService(services.NewAppService(version)),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -87,7 +97,8 @@ func main() {
 	})
 
 	mainWin := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:       "Kue",
+		// Frameless, but still shown by Alt+Tab and the taskbar preview.
+		Title:       "Kue " + version,
 		Width:       width,
 		AlwaysOnTop: cfg.AlwaysOnTop,
 		// Starts at exactly the search row's height for the configured size
