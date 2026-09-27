@@ -100,7 +100,7 @@ func defaultArguments() *Arguments {
 		args.threadSize = 1
 	}
 
-	slog.Info(fmt.Sprintf("Threads(%d):%d", m, args.threadSize))
+	slog.Debug("kue: default threads", "gomaxprocs", m, "threads", args.threadSize)
 
 	var def defaultSearcher
 	args.searcher = &def

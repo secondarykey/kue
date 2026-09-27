@@ -149,7 +149,7 @@ func (rec *Receiver) Close() error {
 	}
 
 	rec.closeOnce.Do(func() {
-		slog.Info("Reciver Close")
+		slog.Debug("kue: receiver closed")
 		//closeにすることで、受信側(進捗ゴルーチン)が何度selectしても
 		//ブロックせず即座に検知できるようにする(値送信だと1回しか
 		//受信されず、2回目以降のClose呼び出しが永久ブロックしてしまう)
@@ -182,7 +182,7 @@ func Search(params ...Argument) (*Receiver, error) {
 		return nil, xerrors.Errorf("arguments check() error: %w", err)
 	}
 
-	slog.Info(fmt.Sprintf("Search:%v", args.FSs))
+	slog.Debug("kue: search started", "roots", len(args.FSs), "threads", args.threadSize)
 	searcher := args.searcher
 
 	err = searcher.Init(args)
@@ -209,7 +209,7 @@ func Search(params ...Argument) (*Receiver, error) {
 			for _, f := range args.FSs {
 				sendPath(ctx, fch, f.fsys, f.root, ".", args.Recursion, args.Patterns, args.ExcludePatterns, prog, rec.ErrCh)
 			}
-			slog.Info("Search Path Done(Close)")
+			slog.Debug("kue: path enumeration done")
 			close(fch)
 			//パス検索完了
 			prog.ComplateFind()
@@ -218,7 +218,8 @@ func Search(params ...Argument) (*Receiver, error) {
 		for n := range fch {
 
 			if err := sem.Acquire(ctx, 1); err != nil {
-				slog.Warn(fmt.Sprintf("Failed to acquire semaphore: %v", err))
+				// ctxのキャンセル時にだけ起きる(通常の中断経路)ためDebugに留める
+				slog.Debug("kue: search cancelled while waiting for a worker", "error", err)
 				break
 			}
 
@@ -255,7 +256,7 @@ func Search(params ...Argument) (*Receiver, error) {
 		}
 
 		if err := eg.Wait(); err != nil {
-			slog.Warn(fmt.Sprintf("error group error: %v", err))
+			slog.Warn("kue: worker group error", "error", err)
 		}
 	}()
 
