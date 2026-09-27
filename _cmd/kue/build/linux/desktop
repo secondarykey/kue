@@ -1,13 +1,13 @@
 [Desktop Entry]
 Version=1.0
-Name=My Product
-Comment=A kue application
+Name=Kue
+Comment=Kue - File content search
 # The Exec line includes %u to pass the URL to the application
-Exec=/usr/local/bin/kue.exe %u
+Exec=/usr/local/bin/kue %u
 Terminal=false
 Type=Application
-Icon=kue.exe
+Icon=kue
 Categories=Utility;
-StartupWMClass=kue.exe
+StartupWMClass=kue
 
  
