@@ -249,7 +249,7 @@ func (s *SettingsService) OpenWindow() {
 	}
 
 	opts := application.WebviewWindowOptions{
-		Title:  "kue settings",
+		Title:  "Kue settings",
 		Width:  640,
 		Height: 560,
 		// Follows the main window's AlwaysOnTop setting; otherwise, if the

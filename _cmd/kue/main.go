@@ -71,7 +71,7 @@ func main() {
 	}
 
 	app := application.New(application.Options{
-		Name:        "kue",
+		Name:        "Kue",
 		Description: "Search files with the kue library",
 		Services: []application.Service{
 			application.NewService(services.NewSearchService()),
@@ -87,7 +87,7 @@ func main() {
 	})
 
 	mainWin := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:       "kue",
+		Title:       "Kue",
 		Width:       width,
 		AlwaysOnTop: cfg.AlwaysOnTop,
 		// Starts at exactly the search row's height for the configured size

@@ -1,5 +1,7 @@
 .task
 bin
+# Personal deploy tasks with machine-specific paths; see AGENTS.md.
+Taskfile.local.yml
 frontend/dist
 frontend/node_modules
 build/linux/appimage/build

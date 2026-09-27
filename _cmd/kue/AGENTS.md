@@ -36,6 +36,26 @@ wails3 generate bindings -clean=true -ts -i   # regenerate frontend/bindings/ af
 
 Build config lives in `build/config.yml`, and the build/dev/package tasks are defined in `Taskfile.yml` (which includes `build/Taskfile.yml` and the per-OS `build/<os>/Taskfile.yml`; requires the `task` CLI). `wails3 dev -config ./build/config.yml` and `wails3 generate bindings` also work standalone without `task`.
 
+### Version, app info and local deploy
+
+There is no CI build; releases are local.
+
+- **Single source of truth:** `_cmd/kue/version`. Run `go run _cmd/version.go` from the repo root to propagate it to `build/config.yml` and `frontend/package.json`. The script also takes `<x.y.z>`, `-bump` (interactive) and `-print`.
+- **Platform build assets** (`build/windows/info.json`, `Info.plist`, …) are regenerated from `build/config.yml` by `wails3 update build-assets -name kue -binaryname kue -config build/config.yml -dir build`. Always pass `-name`/`-binaryname`: they aren't read from `config.yml`, and omitting them expands to `""`.
+- **`local:deploy`** lives in `Taskfile.local.yml`. That file is gitignored because it holds a machine-specific path, and `Taskfile.yml` includes it with `optional: true`. Create it from the "standard template" in the wails3 skill's `references/local-deploy.md`, with `DEPLOY_DEST` set to where you run the app. `wails3 task local:deploy` then does the following in order:
+  1. Stops a running `kue`.
+  2. Syncs the version and build assets.
+  3. Runs `wails3 build`.
+  4. Commits *only* the changed build-info files.
+  5. Tags `HEAD` as `v<version>`. An existing tag is never moved, and the tag is not pushed.
+  6. Copies `bin/*` to `DEPLOY_DEST`.
+
+  `wails3 task local:build-info` does step 2 only. To release a new version, run `go run _cmd/version.go -bump` and then `local:deploy`. Commit other work first, or the exe will contain changes that the tagged commit doesn't.
+- **Display name vs identifier:**
+  - The product name `Kue` is used in `config.yml`'s `productName`/`description` (`description` is what the Windows taskbar and Task Manager show), `Options.Name`, the window titles and `index.html`'s `<title>`.
+  - The identifier `kue` is used for the binary/process name, `APP_NAME`, `-name`/`-binaryname`, `productIdentifier` (`com.secondarykey.kue`) and the settings directory (`%AppData%\kue`).
+  - Never rename the identifier when changing the display name. That would orphan saved presets and break the deploy path.
+
 **Bindings:** `frontend/bindings/` is generated output, committed (not gitignored) so the app builds without regenerating. Regenerate it after any signature/type change in `services/` (including `settings.Preset`/`settings.Config`, which appear in service signatures), since the generated JS/TS calls Go methods by a hash ID derived from the package/method signature, and a stale binding fails silently (wrong ID) rather than erroring.
 
 ## Search streaming (`SearchService`)
