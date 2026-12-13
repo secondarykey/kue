@@ -4,7 +4,7 @@ Guidance for coding agents working under `_cmd/kue/`. The repo-root `AGENTS.md` 
 
 ## What this is
 
-A **Wails v3** desktop app (its own `go.mod`, `module kue-desktop`, Go 1.25, plus a React+TypeScript `frontend/`) that wraps the root `kue` library as a search UI. Its `go.mod` requires the root library as `kue` via `replace kue => ../..` (the two modules can't share the literal name `kue`, hence `kue-desktop`).
+A **Wails v3** desktop app (its own `go.mod`, `module kue-desktop`, Go 1.26, plus a React+TypeScript `frontend/`) that wraps the root `kue` library as a search UI. Its `go.mod` requires the root library as `kue` via `replace kue => ../..` (the two modules can't share the literal name `kue`, hence `kue-desktop`).
 
 Layout, per the "Wails dependency stays in `_cmd/`" convention:
 
@@ -26,7 +26,7 @@ Changes that span Go, bindings, TSX and CSS have checklists in the repo-root `_d
 
 ## Commands
 
-Run from `_cmd/kue/` (requires the `wails3` CLI — CLI `v3.0.0-beta.23` / Go module `v3.0.0-alpha2.114` at the time this was written):
+Run from `_cmd/kue/` (requires the `wails3` CLI — CLI, Go module `github.com/wailsapp/wails/v3` and npm `@wailsio/runtime` are all pinned to the same version, `v3.0.0` at the time this was written; when upgrading, move all three together and pin `@wailsio/runtime` with `--save-exact`):
 
 ```powershell
 go build ./...
@@ -114,7 +114,7 @@ There is no CI build; releases are local.
 - Routes on a URL query: `/?window=settings` renders `SettingsWindow`, anything else `MainWindow` — the Wails v3 multi-window pattern where every window shares the one bundle.
 - Stamps three data attributes on `<html>` that `public/style.css` keys its per-window rules on: `data-window` (`main`/`settings`), `data-transparent` and `data-size` (seeded with the `Config` defaults so the first paint doesn't flash; `MainWindow` re-stamps the latter two from the persisted `Config` on load and on every `settings:changed` event, which is what makes the appearance toggles apply live).
 - **F12 opens DevTools.** There is no right-click menu — the browser-native context menu is disabled in `main.go`, closing has its own button, minimizing is left to the OS.
-- **IME (TSF) focus-loss workaround:** on Windows, WebView2 can lose the IME context when a window is deactivated and reactivated, and refocusing the *same* element doesn't rebuild it. Both windows hook `events.Windows.WindowSetFocus` in Go (`events.Common.WindowFocus` never fires on Windows) and emit `window:focus` (`services.EventWindowFocus`), which `App.tsx` answers — only in the window that `document.hasFocus()` — by bouncing focus through an off-screen hidden input and back (restoring the selection, skipped mid-composition and for non-text fields).
+- **IME (TSF) focus-loss workaround:** on Windows, WebView2 can lose the IME context when a window is deactivated and reactivated, and refocusing the *same* element doesn't rebuild it. Both windows hook `events.Windows.WindowSetFocus` in Go (`events.Common.WindowFocus` never fires on Windows) and emit `window:focus` (`services.EventWindowFocus`), which `App.tsx` answers — only in the window that `document.hasFocus()` — by bouncing focus through an off-screen hidden input and back (restoring the selection, skipped mid-composition and for non-text fields, and not if focus moved elsewhere meanwhile). The relay input must not be `readOnly`: since Wails v3.0.0 refocuses the WebView on every activation, focusing a readOnly field leaves IME disabled on the field focus returns to.
 
 ### Main window (`MainWindow.tsx`)
 

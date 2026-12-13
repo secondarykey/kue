@@ -67,8 +67,17 @@ function App() {
       const field = active as HTMLInputElement | HTMLTextAreaElement
       const start = field.selectionStart
       const end = field.selectionEnd
-      hiddenFocusRef.current.focus()
+      const relay = hiddenFocusRef.current
+      relay.focus()
       requestAnimationFrame(() => {
+        // The relay isn't readOnly (see below), so drop anything typed
+        // into it during this frame.
+        relay.value = ''
+        // A click elsewhere since the bounce began has already moved focus
+        // on; don't steal it back.
+        if (document.activeElement !== relay) {
+          return
+        }
         field.focus()
         if (start !== null && end !== null) {
           field.setSelectionRange(start, end)
@@ -86,13 +95,16 @@ function App() {
     <>
       {windowType === 'settings' ? <SettingsWindow /> : <MainWindow />}
       {/* Relay target for the IME focus reset above: off-screen and outside
-          the Tab order, it exists only to be focused for one frame. */}
+          the Tab order, it exists only to be focused for one frame.
+          Must NOT be readOnly: since Wails v3.0.0 refocuses the WebView on
+          every activation, Chromium disables IME on a readOnly field and the
+          disabled state sticks to the field focus returns to. */}
       <input
         ref={hiddenFocusRef}
         type="text"
         tabIndex={-1}
         aria-hidden="true"
-        readOnly
+        autoComplete="off"
         style={{
           position: 'fixed',
           top: '-9999px',
