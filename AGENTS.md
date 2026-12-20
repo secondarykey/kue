@@ -50,6 +50,7 @@ For the desktop app's commands, see `_cmd/kue/AGENTS.md`.
 
 - Library code (`kue.go`, `argument.go`, `searcher.go`) logs only via `log/slog`'s default logger — never the standard `log` package — and routine lifecycle messages (search start, enumeration done, receiver close, cancellation) are logged at **Debug**, so a consumer running at Info sees nothing from a normal search. Reserve Warn/Error for genuinely unexpected conditions. Per-file problems are reported to the caller via `Receiver.ErrCh`, not logged. `slog`'s default handler writes to stderr, so stdout stays free for consumers to use as they see fit.
 - `README.md` is the library's user-facing reference (usage, options and defaults). Update it when the public API or a default changes.
+- The project is MIT-licensed (`LICENSE`). `THIRD_PARTY_NOTICES.md` lists every third-party component that the library depends on or that a built desktop binary contains (Go modules linked per OS, code Wails itself embeds, and the npm packages and icons bundled into the frontend), with full license texts. Update it when a dependency is added, removed or upgraded (`go list -deps` of `_cmd/kue` per `GOOS`, and `npm ls --omit=dev` plus the `react-icons` sets imported in `frontend/src`).
 
 ## Architecture
 

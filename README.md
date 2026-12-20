@@ -125,3 +125,9 @@ the search's context is cancelled. `TargetFileName` searches don't call the
 The package logs through `log/slog`'s default logger, and only at Debug level
 for routine events. With the default configuration a normal search prints
 nothing. Per-file errors are delivered on `ErrCh`, not logged.
+
+## License
+
+kue is released under the [MIT License](LICENSE). The third-party software it
+uses, including what a built Kue desktop app contains, is listed with its
+licenses in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

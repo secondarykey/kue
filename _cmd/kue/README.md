@@ -74,3 +74,10 @@ and the frontend loads them back on mount via `SearchService.LastSearch()`
 to prefill the form. Words/Recursive/Ignore case/Search file names only are
 intentionally not remembered — they change per-search far more often than
 the directory/exclude set does.
+
+## License
+
+[MIT](../../LICENSE). A built Kue binary contains third-party software (Wails,
+React, Feather icons and others); their notices are in
+[THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md), which should be
+distributed together with the binary.
