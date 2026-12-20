@@ -49,13 +49,14 @@ go run ./_cmd/build.go sync             # sync build info to the version file wi
 go run ./_cmd/build.go check            # verify the build info matches the version file
 go run ./_cmd/build.go install          # wails3 build LOCAL=true -> stop a running kue -> copy bin/* to DEPLOY_DEST (shows <next>+Local)
 go run ./_cmd/build.go deploy           # release: versionup -> wails3 build -> stop -> copy -> tag v<version> (not pushed)
-go run ./_cmd/build.go dist             # release zip in dist/
+go run ./_cmd/build.go dist             # release zip in dist/ (with LICENSE and THIRD_PARTY_NOTICES.md)
 go run ./_cmd/build.go audit            # npm audit fix, committing only package.json / package-lock.json (-check: look only)
 ```
 
 - **Single source of truth:** `_cmd/kue/version`. `versionup`/`sync` copy it to `build/config.yml`, `frontend/package.json` and `package-lock.json`, then run `wails3 update build-assets -name kue -binaryname kue` to regenerate the platform files (`build/windows/info.json`, `Info.plist`, …). Never edit the version file by hand without running `sync`.
 - **Tags:** `ciTags = false` in `build.go`, so only `deploy` tags, and only after building and copying succeeded (a failed deploy leaves no tag; rerun `deploy` without arguments to retry the same version). `versionup` never tags: a tag would make the next `install` embed the version after it. Tags are not pushed.
 - **`deploy` needs a clean tree** (tracked files), so the tagged commit matches what was built. If `wails3 build` rewrote `package-lock.json`, `versionup`/`audit` stop: commit it if intended, otherwise `git checkout -- <path>`.
+- **License files ship with the binary:** `install`, `deploy` and `dist` copy `bundleFiles` (the repo-root `LICENSE` and `THIRD_PARTY_NOTICES.md`) into `bin/` after building, so they land next to the exe in `DEPLOY_DEST` and in the release zip. A missing file stops the build.
 - **Worktrees:** `install`, `deploy`, `dist` and `audit` refuse to run in a git worktree (`wails3 build`/npm replace the `frontend/node_modules` junction with a real directory). Run them in the main checkout.
 - **`_cmd/local.env`** (gitignored, at the repo root's `_cmd/`; a worktree falls back to the main checkout's) holds personal values as `KEY=VALUE`:
 

@@ -10,7 +10,7 @@
 //	go run ./_cmd/build.go check                   check that the build info matches version (CI, before tagging)
 //	go run ./_cmd/build.go install                 build all apps, stop running ones and copy them (-only, -dest; shows next+Local)
 //	go run ./_cmd/build.go deploy                  versionup -> build -> copy -> tag v+version (repositories with ciTags = false; -dest)
-//	go run ./_cmd/build.go dist                    make the release zips in dist/
+//	go run ./_cmd/build.go dist                    make the release zips in dist/ (with bundleFiles: LICENSE, THIRD_PARTY_NOTICES.md)
 //	go run ./_cmd/build.go audit                   run npm audit fix in every frontend and commit only package.json and the lock
 //	go run ./_cmd/build.go audit -check            only run npm audit (changes nothing)
 //	go run ./_cmd/build.go ldflags -next -label Local -commit   print the -X flags to embed (for build/<OS>/Taskfile.yml)
@@ -71,8 +71,8 @@ const (
 // ★ List every Wails app under _cmd/ (install, dist and versionup handle them in this order)
 var apps = []App{
 	{
-		Name:    "kue", // identifier (exe name, APP_NAME in Taskfile.yml)
-		Dir:     "_cmd/kue",
+		Name: "kue", // identifier (exe name, APP_NAME in Taskfile.yml)
+		Dir:  "_cmd/kue",
 		// -name of wails3 update build-assets. Kept as the identifier kue (not the product name Kue):
 		// it becomes NSIS's INFO_PROJECTNAME, the install directory name (see _cmd/kue/AGENTS.md)
 		Product: "kue",
@@ -87,6 +87,10 @@ var apps = []App{
 	// A second app (released with the same version)
 	// {Name: "sub", Dir: "_cmd/sub", Product: "Sub"},
 }
+
+// Files (from the root) put next to each app's executables in bin/, so install, deploy and dist ship them.
+// The license and the third-party notices must go with every binary; a missing file is an error
+var bundleFiles = []string{"LICENSE", "THIRD_PARTY_NOTICES.md"}
 
 // ---------------------------------------------------------------------------
 
@@ -583,6 +587,24 @@ func buildApps(targets []App, v ver, vars ...string) error {
 		if err := buildExtras(a, v, false); err != nil {
 			return err
 		}
+		if err := copyBundle(a); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// copyBundle copies bundleFiles into the app's bin/
+func copyBundle(a App) error {
+	for _, f := range bundleFiles {
+		if !fileExists(f) {
+			return fmt.Errorf("%s is missing (listed in bundleFiles)", f)
+		}
+		to := filepath.Join(a.Dir, "bin", filepath.Base(f))
+		fmt.Printf("bundle: %s -> %s\n", f, filepath.ToSlash(to))
+		if err := copyFile(f, to); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -650,6 +672,9 @@ func cmdDist(args []string) error {
 		if err := buildExtras(a, v, universal); err != nil {
 			return err
 		}
+		if err := copyBundle(a); err != nil {
+			return err
+		}
 
 		arch := runtime.GOARCH
 		if universal {
@@ -663,7 +688,7 @@ func cmdDist(args []string) error {
 		bin := filepath.Join(a.Dir, "bin")
 		if mac {
 			// ditto keeps the .app's extended attributes, symlinks and signature.
-			// Only the .app and Extras go in (bin/ also holds the bare exe from before packaging)
+			// Only the .app, Extras and bundleFiles go in (bin/ also holds the bare exe from before packaging)
 			if err := zipMac(bin, a, zipPath); err != nil {
 				return err
 			}
@@ -688,6 +713,9 @@ func zipMac(bin string, a App, zipPath string) error {
 	extras := map[string]bool{}
 	for _, e := range a.Extras {
 		extras[e.Name] = true
+	}
+	for _, f := range bundleFiles {
+		extras[filepath.Base(f)] = true
 	}
 	for _, e := range entries {
 		if strings.HasSuffix(e.Name(), ".app") || extras[e.Name()] {
