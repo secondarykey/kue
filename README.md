@@ -11,6 +11,16 @@ directory because of its `_` prefix:
 - `_cmd/httpsample`: a sample HTTP server.
 - `_cmd/kue`: a Wails desktop search app with its own `go.mod`.
 
+## Install
+
+```powershell
+go get github.com/secondarykey/kue
+```
+
+```go
+import "github.com/secondarykey/kue"
+```
+
 ## Usage
 
 `Search` starts the search in the background and returns immediately. Drain

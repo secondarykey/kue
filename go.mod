@@ -1,4 +1,4 @@
-module kue
+module github.com/secondarykey/kue
 
 go 1.21.0
 

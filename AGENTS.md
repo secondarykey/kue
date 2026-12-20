@@ -4,7 +4,7 @@ This file provides guidance to coding agents when working with code in this repo
 
 ## What this is
 
-`kue` is a Go library for asynchronous, concurrent file-content search (grep-like). The root module (`module kue`, Go 1.21) is the library itself. Two consumers live under `_cmd/` and are excluded from the root module by the `_` prefix (Go ignores directories starting with `_`):
+`kue` is a Go library for asynchronous, concurrent file-content search (grep-like). The root module (`module github.com/secondarykey/kue`, package `kue`, Go 1.21) is the library itself. Two consumers live under `_cmd/` and are excluded from the root module by the `_` prefix (Go ignores directories starting with `_`):
 
 - `_cmd/httpsample` — an HTTP server (`main.go`, `handler.go`) exposing search over SSE-like chunked responses, with a static UI in `_assets`. Part of the root `kue` module (no separate go.mod).
 - `_cmd/kue` — a **Wails v3** desktop app (its own `go.mod`, `module kue-desktop`, plus a React+TypeScript `frontend/`) that wraps the root `kue` library as a search UI. **See `_cmd/kue/AGENTS.md`** for its architecture, commands and conventions.

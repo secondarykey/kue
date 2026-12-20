@@ -8,7 +8,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
-	"kue"
+	"github.com/secondarykey/kue"
 )
 
 // Event names emitted by SearchService.Search while a search is running.

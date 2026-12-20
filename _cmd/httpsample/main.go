@@ -1,17 +1,17 @@
 package main
 
 import (
-	"flag"
-	"io"
-	"kue"
-
 	"embed"
 	"encoding/json"
+	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net/http"
 	"os"
+
+	"github.com/secondarykey/kue"
 )
 
 // 周りを取得するか？

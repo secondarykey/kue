@@ -3,11 +3,9 @@ module kue-desktop
 go 1.26.0
 
 require (
+	github.com/secondarykey/kue v0.0.0
 	github.com/wailsapp/wails/v3 v3.0.0
-	kue v0.0.0
 )
-
-replace kue => ../..
 
 require (
 	github.com/adrg/xdg v0.5.3 // indirect
@@ -20,3 +18,5 @@ require (
 	golang.org/x/sys v0.48.0 // indirect
 	golang.org/x/xerrors v0.0.0-20231012003039-104605ab7028 // indirect
 )
+
+replace github.com/secondarykey/kue => ../..

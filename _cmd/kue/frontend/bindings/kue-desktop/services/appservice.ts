@@ -12,7 +12,7 @@
 import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wailsio/runtime";
 
 /**
- * Version returns the running app's version, e.g. "0.1.1".
+ * Version returns the running app's version, e.g. "0.1.2" or "0.1.3+Local".
  */
 export function Version(): $CancellablePromise<string> {
     return $Call.ByID(416835264);

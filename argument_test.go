@@ -1,7 +1,7 @@
 package kue_test
 
 import (
-	"kue"
+	"github.com/secondarykey/kue"
 	"testing"
 )
 

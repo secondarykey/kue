@@ -9,7 +9,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
-	"kue"
+	"github.com/secondarykey/kue"
 	"kue-desktop/internal/settings"
 	"kue-desktop/services"
 )

@@ -4,7 +4,7 @@ Guidance for coding agents working under `_cmd/kue/`. The repo-root `AGENTS.md` 
 
 ## What this is
 
-A **Wails v3** desktop app (its own `go.mod`, `module kue-desktop`, Go 1.26, plus a React+TypeScript `frontend/`) that wraps the root `kue` library as a search UI. Its `go.mod` requires the root library as `kue` via `replace kue => ../..` (the two modules can't share the literal name `kue`, hence `kue-desktop`).
+A **Wails v3** desktop app (its own `go.mod`, `module kue-desktop`, Go 1.26, plus a React+TypeScript `frontend/`) that wraps the root `kue` library as a search UI. Its `go.mod` requires the root library `github.com/secondarykey/kue` with `replace github.com/secondarykey/kue => ../..`, so the app always builds against the library in the same checkout. The app's own module stays `kue-desktop` (nothing imports it); the binding generator names output directories after Go package paths, so the app's bindings are under `frontend/bindings/kue-desktop/` and the library's types (`Result`, `Line`) under `frontend/bindings/github.com/secondarykey/kue/`.
 
 Layout, per the "Wails dependency stays in `_cmd/`" convention:
 

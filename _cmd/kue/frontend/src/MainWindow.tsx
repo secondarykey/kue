@@ -3,7 +3,7 @@ import type { MouseEvent } from 'react'
 import { Clipboard, Events, Window as WailsWindow } from '@wailsio/runtime'
 import { FiCheck, FiCopy, FiSearch, FiSettings, FiSquare, FiX } from 'react-icons/fi'
 import { OpenService, SearchService, SettingsService } from '../bindings/kue-desktop/services'
-import type { Result } from '../bindings/kue/models'
+import type { Result } from '../bindings/github.com/secondarykey/kue/models'
 import type { ProgressEvent as SearchProgress } from '../bindings/kue-desktop/services/models'
 import type { Config, Preset } from '../bindings/kue-desktop/internal/settings/models'
 

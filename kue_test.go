@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"kue"
+	"github.com/secondarykey/kue"
 	"os"
 	"path/filepath"
 	"runtime"
