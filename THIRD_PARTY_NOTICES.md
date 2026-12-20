@@ -52,7 +52,6 @@ The frontend (`_cmd/kue/frontend`) is bundled by Vite and embedded in the binary
 | [@wailsio/runtime](https://github.com/wailsapp/wails) | 3.0.0 | MIT ([text](#wails)) |
 | [react-icons](https://github.com/react-icons/react-icons) | 5.7.0 | MIT ([text](#react-icons)) |
 | [Feather](https://feathericons.com/) icons (via `react-icons/fi`) | 4.29.1 (as packaged by react-icons) | MIT ([text](#feather)) |
-| Wails logo (`frontend/public/wails.png`, used as the page icon) | from the Wails project template | Wails project ([text](#wails)); the logo is the Wails project's mark |
 
 ### Not included in the binary
 
