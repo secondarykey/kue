@@ -37,25 +37,38 @@ wails3 generate bindings -clean=true -ts -i   # regenerate frontend/bindings/ af
 
 Build config lives in `build/config.yml`, and the build/dev/package tasks are defined in `Taskfile.yml` (which includes `build/Taskfile.yml` and the per-OS `build/<os>/Taskfile.yml`; requires the `task` CLI). `wails3 dev -config ./build/config.yml` and `wails3 generate bindings` also work standalone without `task`.
 
-### Version, app info and local deploy
+### Version, app info and local deploy (`_cmd/build.go`)
 
-There is no CI build; releases are local.
+There is no CI build; releases are local. Version bumps, build info, local installs and release zips all go through `_cmd/build.go` (the wails3 skill's standard; standard library only, `//go:build ignore`). Run it from the repo root (it moves there itself when run elsewhere):
 
-- **Single source of truth:** `_cmd/kue/version`. Run `go run _cmd/version.go` from the repo root to propagate it to `build/config.yml` and `frontend/package.json`. The script also takes `<x.y.z>`, `-bump` (interactive) and `-print`.
-- **Showing the version:** `main.go` embeds the version file (`//go:embed version`) into the binary, so the version shown always matches the build. It appears in the main window's title (`Kue <version>`, visible in Alt+Tab and the taskbar preview) and on the settings window's General tab, via `AppService.Version()`.
-- **Platform build assets** (`build/windows/info.json`, `Info.plist`, …) are regenerated from `build/config.yml` by `wails3 update build-assets -name kue -binaryname kue -config build/config.yml -dir build`. Always pass `-name`/`-binaryname`: they aren't read from `config.yml`, and omitting them expands to `""`.
-- **`local:deploy`** lives in `Taskfile.local.yml`. That file is gitignored because it holds a machine-specific path, and `Taskfile.yml` includes it with `optional: true`. Create it from the "standard template" in the wails3 skill's `references/local-deploy.md`, with `DEPLOY_DEST` set to where you run the app. `wails3 task local:deploy` then does the following in order:
-  1. Stops a running `kue`.
-  2. Syncs the version and build assets.
-  3. Runs `wails3 build`.
-  4. Commits *only* the changed build-info files.
-  5. Tags `HEAD` as `v<version>`. An existing tag is never moved, and the tag is not pushed.
-  6. Copies `bin/*` to `DEPLOY_DEST`.
+```powershell
+go run ./_cmd/build.go version -all     # current version, whether v<version> is tagged, and where versionup goes
+go run ./_cmd/build.go versionup        # bump (patch +1 if v<version> is tagged), sync build info, commit only those files; no tag
+go run ./_cmd/build.go versionup minor  # or major / x.y.z
+go run ./_cmd/build.go sync             # sync build info to the version file without bumping (no commit)
+go run ./_cmd/build.go check            # verify the build info matches the version file
+go run ./_cmd/build.go install          # wails3 build LOCAL=true -> stop a running kue -> copy bin/* to DEPLOY_DEST (shows <next>+Local)
+go run ./_cmd/build.go deploy           # release: versionup -> wails3 build -> stop -> copy -> tag v<version> (not pushed)
+go run ./_cmd/build.go dist             # release zip in dist/
+go run ./_cmd/build.go audit            # npm audit fix, committing only package.json / package-lock.json (-check: look only)
+```
 
-  `wails3 task local:build-info` does step 2 only. To release a new version, run `go run _cmd/version.go -bump` and then `local:deploy`. Commit other work first, or the exe will contain changes that the tagged commit doesn't.
+- **Single source of truth:** `_cmd/kue/version`. `versionup`/`sync` copy it to `build/config.yml`, `frontend/package.json` and `package-lock.json`, then run `wails3 update build-assets -name kue -binaryname kue` to regenerate the platform files (`build/windows/info.json`, `Info.plist`, …). Never edit the version file by hand without running `sync`.
+- **Tags:** `ciTags = false` in `build.go`, so only `deploy` tags, and only after building and copying succeeded (a failed deploy leaves no tag; rerun `deploy` without arguments to retry the same version). `versionup` never tags: a tag would make the next `install` embed the version after it. Tags are not pushed.
+- **`deploy` needs a clean tree** (tracked files), so the tagged commit matches what was built. If `wails3 build` rewrote `package-lock.json`, `versionup`/`audit` stop: commit it if intended, otherwise `git checkout -- <path>`.
+- **Worktrees:** `install`, `deploy`, `dist` and `audit` refuse to run in a git worktree (`wails3 build`/npm replace the `frontend/node_modules` junction with a real directory). Run them in the main checkout.
+- **`_cmd/local.env`** (gitignored, at the repo root's `_cmd/`; a worktree falls back to the main checkout's) holds personal values as `KEY=VALUE`:
+
+  ```
+  DEPLOY_DEST=D:/Program Files/kue
+  ```
+
+  `install`/`deploy` copy to `-dest <dir>` > `DEPLOY_DEST_KUE` > `DEPLOY_DEST`, and fail before building if none is set.
+- **Showing the version:** `main.go` embeds the version file (`//go:embed version`), and `build/<OS>/Taskfile.yml`'s `build:native` adds `-X main.buildVersion/buildLabel/buildCommit` from `go run ./_cmd/build.go ldflags`. `displayVersion()` shows `<next>+DEV` under `wails3 dev`, `<next>+Local` for `install` (`LOCAL=true`), and the plain version for any other build (`deploy`, `dist`, plain `wails3 build`); `<next>` is patch +1 when `v<version>` is already tagged, otherwise the version itself. The commit is only logged at startup. The version appears in the main window's title (`Kue <version>`, visible in Alt+Tab and the taskbar preview) and on the settings window's General tab, via `AppService.Version()`. `wails3 update build-assets` doesn't touch the Taskfiles; if they're ever regenerated (e.g. a Wails upgrade), re-add `BUILD_INFO`/`LDFLAGS`.
+- **`-name`/`-binaryname`** aren't read from `config.yml` (omitting them expands to `""`); `build.go` always passes them from its `apps` table (`Name`/`Product`, both `kue` here — see below).
 - **Display name vs identifier:**
   - The product name `Kue` is used in `config.yml`'s `productName`/`description` (`description` is what the Windows taskbar and Task Manager show), `Options.Name`, the window titles and `index.html`'s `<title>`.
-  - The identifier `kue` is used for the binary/process name, `APP_NAME`, `-name`/`-binaryname`, `productIdentifier` (`com.secondarykey.kue`) and the settings directory (`%AppData%\kue`).
+  - The identifier `kue` is used for the binary/process name, `APP_NAME`, `-name`/`-binaryname` (`-name` becomes NSIS's `INFO_PROJECTNAME`, the install directory name; `Product` in `build.go`'s `apps` is therefore `kue`), `productIdentifier` (`com.secondarykey.kue`) and the settings directory (`%AppData%\kue`).
   - Never rename the identifier when changing the display name. That would orphan saved presets and break the deploy path.
 
 **Bindings:** `frontend/bindings/` is generated output, committed (not gitignored) so the app builds without regenerating. Regenerate it after any signature/type change in `services/` (including `settings.Preset`/`settings.Config`, which appear in service signatures), since the generated JS/TS calls Go methods by a hash ID derived from the package/method signature, and a stale binding fails silently (wrong ID) rather than erroring.

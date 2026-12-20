@@ -11,10 +11,6 @@ includes:
   windows: ./build/windows/Taskfile.yml
   darwin: ./build/darwin/Taskfile.yml
   linux: ./build/linux/Taskfile.yml
-  # Personal, uncommitted tasks (local:deploy etc.); see AGENTS.md.
-  local:
-    taskfile: Taskfile.local.yml
-    optional: true
 
 tasks:
   build:

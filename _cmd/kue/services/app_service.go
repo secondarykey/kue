@@ -6,13 +6,14 @@ type AppService struct {
 	version string
 }
 
-// NewAppService takes the app version embedded from _cmd/kue/version by
-// main.go (the single source of truth; see _cmd/version.go).
+// NewAppService takes the version main.go shows (displayVersion: the
+// _cmd/kue/version file, or the next version with +DEV / +Local in
+// non-release builds; see _cmd/build.go).
 func NewAppService(version string) *AppService {
 	return &AppService{version: version}
 }
 
-// Version returns the running app's version, e.g. "0.1.1".
+// Version returns the running app's version, e.g. "0.1.2" or "0.1.3+Local".
 func (s *AppService) Version() string {
 	return s.version
 }

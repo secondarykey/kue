@@ -1,2 +1,7 @@
 .*
 !.gitignore
+
+# Personal values for _cmd/build.go (DEPLOY_DEST); see _cmd/kue/AGENTS.md.
+_cmd/local.env
+# Release zips made by go run ./_cmd/build.go dist.
+/dist/

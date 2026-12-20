@@ -23,12 +23,31 @@ import (
 var assets embed.FS
 
 // The app version, from the version file next to this one (the single source
-// of truth, propagated to the build assets by _cmd/version.go).
+// of truth, propagated to the build assets by _cmd/build.go).
 //
 //go:embed version
 var versionFile string
 
-var version = strings.TrimSpace(versionFile)
+var (
+	// Embedded with -ldflags -X by _cmd/build.go ldflags (build/<OS>/Taskfile.yml).
+	// buildVersion and buildLabel are empty in a release build.
+	buildVersion string // the next version; the version file's when empty
+	buildLabel   string // appended after + (DEV / Local)
+	buildCommit  string // the commit built; only logged
+)
+
+// displayVersion is the version shown in the UI and logs:
+// 0.1.3+DEV (wails3 dev), 0.1.3+Local (build.go install) or 0.1.2 (release).
+func displayVersion() string {
+	v := strings.TrimSpace(versionFile)
+	if buildVersion != "" {
+		v = buildVersion
+	}
+	if buildLabel != "" {
+		v += "+" + buildLabel
+	}
+	return v
+}
 
 func init() {
 	// Registered so the binding generator emits typed JS/TS APIs for the
@@ -43,6 +62,8 @@ func init() {
 }
 
 func main() {
+	version := displayVersion()
+	slog.Info("starting Kue", "version", version, "commit", buildCommit)
 
 	repo, err := settings.NewRepository("kue")
 	if err != nil {
