@@ -21,6 +21,9 @@ go get github.com/secondarykey/kue
 import "github.com/secondarykey/kue"
 ```
 
+Versions are the repository's `vX.Y.Z` tags. They are shared with the Kue
+desktop app in `_cmd/kue`, so a new version may contain only app changes.
+
 ## Usage
 
 `Search` starts the search in the background and returns immediately. Drain
