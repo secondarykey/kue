@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { Dialogs, Events, Window as WailsWindow } from '@wailsio/runtime'
+import { Events, Window as WailsWindow } from '@wailsio/runtime'
 import { FiCheck, FiX } from 'react-icons/fi'
 import { AppService, SettingsService } from '../bindings/kue-desktop/services'
+import { openFile, question } from './dialogs'
 import type { Config, Preset } from '../bindings/kue-desktop/internal/settings/models'
 
 const defaultConfig: Config = { alwaysOnTop: true, openCommand: '', transparent: true, windowSize: 'big' }
@@ -215,12 +216,12 @@ function SettingsWindow() {
   }, [presets])
 
   const addDirectory = async () => {
-    const dir = await Dialogs.OpenFile({
+    const dir = await openFile({
       Title: 'Select a directory to search',
       CanChooseDirectories: true,
       CanChooseFiles: false,
     })
-    if (dir && typeof dir === 'string') {
+    if (dir) {
       setForm((f) => {
         const dirs = f.directories ?? []
         if (dirs.includes(dir)) {
@@ -287,7 +288,7 @@ function SettingsWindow() {
       return true
     }
     const label = form.name.trim() || originalName || '新しいプリセット'
-    const answer = await Dialogs.Question({
+    const answer = await question({
       Title: 'Unsaved Changes',
       Message: `"${label}" の変更が保存されていません。保存しますか？`,
       Buttons: [
@@ -356,12 +357,12 @@ function SettingsWindow() {
   // contains spaces) so internal/opener's splitCommand keeps it whole, and
   // extra arguments can still be typed after it by hand.
   const browseOpenCommand = async () => {
-    const file = await Dialogs.OpenFile({
+    const file = await openFile({
       Title: 'Select the program used to open files',
       CanChooseDirectories: false,
       CanChooseFiles: true,
     })
-    if (file && typeof file === 'string') {
+    if (file) {
       await saveOpenCommand(file.includes(' ') ? `"${file}"` : file)
     }
   }
@@ -370,7 +371,7 @@ function SettingsWindow() {
     if (originalName === null) {
       return
     }
-    const answer = await Dialogs.Question({
+    const answer = await question({
       Title: 'Delete Preset',
       Message: `"${originalName}" を削除しますか？`,
       Buttons: [
